@@ -959,8 +959,10 @@ export function OrderFlow({
       >
         {detail && (
           <>
-            {/* Photos are capped to part of the screen height, so the details and the Add button
-                are never pushed out of sight on a short or zoomed screen. */}
+            {/* Photos get a fixed height, capped to part of the screen, so the details and the Add
+                button are never pushed out of sight on a short or zoomed screen. A fixed height,
+                not aspect-ratio plus max-height: in this grid that pair let the photo spill over
+                the text below it. */}
             {detail.images.length > 1 ? (
               <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1">
                 {detail.images.map((src, i) => (
@@ -970,7 +972,7 @@ export function OrderFlow({
                     alt={`${detail.name}, photo ${i + 1}`}
                     radius="sm"
                     sizes="(min-width: 640px) 560px, 85vw"
-                    className="aspect-[4/3] max-h-[36dvh] min-h-0 w-[85%] shrink-0 snap-center"
+                    className="h-[clamp(160px,36dvh,360px)] min-h-0 w-[85%] shrink-0 snap-center"
                   />
                 ))}
               </div>
@@ -981,7 +983,7 @@ export function OrderFlow({
                 note={`Photo: ${detail.name}`}
                 radius="sm"
                 sizes="(min-width: 640px) 660px, 100vw"
-                className="aspect-[16/9] max-h-[36dvh] min-h-0"
+                className="h-[clamp(160px,36dvh,360px)] min-h-0 w-full"
               />
             )}
             {detail.description && (
