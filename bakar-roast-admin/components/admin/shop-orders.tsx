@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { CalendarClock, MapPin, MessageCircle, Phone, Search, ShoppingBag, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   shopAdminCancel,
@@ -8,13 +9,16 @@ import {
   shopAdminMarkPayment,
   SHOP_CATERER_DEFAULT,
   type ShopOrderAdmin,
-  type ShopOrderStatus,
 } from "@/lib/shop-api";
 import { formatDateLabel, formatRm, slotLabel } from "@/lib/shop";
-import { EmptyState, Skeleton } from "@/components/ui/banner";
+import { firstName, waNumber } from "@/lib/admin";
+import { isSessionGone } from "@/lib/admin-session";
+import { Banner, EmptyState, Skeleton } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { AdminPage, LoadError } from "@/components/admin/admin-page";
+import { Dialog } from "@/components/ui/dialog";
+import { AdminPage, describeError, LoadError } from "@/components/admin/admin-page";
 import { useAdmin } from "@/components/admin/admin-context";
+import type { Notice } from "@/components/admin/bun-theory/order-parts";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { useHouseKitchen } from "@/components/admin/shop-packages";
 
@@ -44,95 +48,150 @@ export function byDay(orders: ShopOrderAdmin[]) {
   });
 }
 
-const STATUS_LABEL: Record<ShopOrderStatus, string> = {
-  AWAITING_PAYMENT: "Awaiting payment",
-  DEPOSIT_PAID: "Deposit received",
-  PAID: "Paid in full",
-  CANCELLED: "Cancelled",
-};
-
 /**
  * Whether an order line is from our own kitchen (no "cooked by" tag). Orders keep the kitchen
  * name they were placed with, so the name from before any rename counts too.
  */
 const isOurs = (caterer: string, house: string) => caterer === house || caterer === SHOP_CATERER_DEFAULT;
 
-function OrderCard({ order, house, onChanged }: { order: ShopOrderAdmin; house: string; onChanged: () => void }) {
+/** What a deposit order still owes, as a 2dp decimal string. */
+const balanceOf = (o: ShopOrderAdmin) => (Math.round((parseFloat(o.total) - parseFloat(o.amountDue)) * 100) / 100).toFixed(2);
+
+const claimed = (o: ShopOrderAdmin) => o.status === "AWAITING_PAYMENT" && !!o.customerPaidAt;
+
+/** Name, phone (digits only, so 012-345 matches 012345) or reference. */
+function matches(o: ShopOrderAdmin, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const digits = q.replace(/\D/g, "");
+  return (
+    o.customerName.toLowerCase().includes(q) ||
+    o.reference.toLowerCase().includes(q) ||
+    (digits.length >= 3 && o.customerPhone.replace(/\D/g, "").includes(digits))
+  );
+}
+
+function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span aria-hidden className="mt-[3px] flex-none text-cream-faint">
+        {icon}
+      </span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </div>
+  );
+}
+
+const CONTACT =
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-cream-faint px-4 font-semibold text-cream no-underline transition-colors hover:border-ember";
+
+function OrderCard({
+  order,
+  house,
+  onChanged,
+  onNotice,
+}: {
+  order: ShopOrderAdmin;
+  house: string;
+  onChanged: () => void;
+  onNotice: (n: Notice) => void;
+}) {
   const { run } = useAdmin();
   const [busy, setBusy] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
-  const act = async (label: string, call: (token: string) => Promise<unknown>) => {
+  const act = async (label: string, done: string, call: (token: string) => Promise<unknown>) => {
     setBusy(label);
+    onNotice(null);
     try {
       await run(call);
+      onNotice({ tone: "ok", title: done });
       onChanged();
+      return true;
+    } catch (err) {
+      if (!isSessionGone(err)) onNotice({ tone: "error", ...describeError(err) });
+      return false;
     } finally {
       setBusy(null);
     }
   };
 
+  const hot = claimed(order);
+  const half = order.paymentChoice !== "FULL";
   const address =
     order.type === "DELIVERY" && order.address
       ? [order.address.line1, order.address.line2, `${order.address.postcode} ${order.address.city}`, order.address.state]
           .filter(Boolean)
           .join(", ")
       : order.pickupArea ?? "Pickup";
+  const wa = `https://wa.me/${waNumber(order.customerPhone)}?text=${encodeURIComponent(
+    `Hi ${firstName(order.customerName)}, this is Bakar & Roast about your order ${order.reference}.`,
+  )}`;
 
   return (
-    <div
+    <article
+      aria-label={`Order ${order.reference}, ${order.customerName}`}
       className={cn(
-        "grid gap-3 rounded-card-sm border p-5",
-        order.status === "AWAITING_PAYMENT" && order.customerPaidAt ? "border-ember" : "border-cream-faint",
+        "grid content-start gap-4 rounded-card-md border bg-ink-raised p-5 transition-colors",
+        hot ? "border-ember" : "border-transparent",
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <b className="font-semibold text-cream">{order.reference}</b>
-          {order.status === "AWAITING_PAYMENT" && order.customerPaidAt ? (
-            <span className="rounded-full bg-ember px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ink">
-              Payment made · confirm
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="grid min-w-0 gap-1.5">
+          <h3 className="m-0 text-xl font-bold text-cream [overflow-wrap:anywhere]">{order.customerName}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-cream-faint px-2.5 py-0.5 text-[13px] font-semibold tracking-wide text-cream-muted">
+              {order.reference}
             </span>
-          ) : (
-            <span className="text-[13px] uppercase tracking-wide text-cream-faint">{STATUS_LABEL[order.status]}</span>
+            {hot ? (
+              <span className="rounded-full bg-ember px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ink">
+                Says paid · check bank
+              </span>
+            ) : order.status === "AWAITING_PAYMENT" ? (
+              <span className="rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-cream-muted">Not paid yet</span>
+            ) : order.status === "DEPOSIT_PAID" ? (
+              <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ember">
+                {parseFloat(balanceOf(order)) > 0 ? `Deposit in · collect ${formatRm(balanceOf(order))}` : "Paid · not marked complete"}
+              </span>
+            ) : (
+              <span className="rounded-full bg-[rgb(40_110_70/0.14)] px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-[rgb(30_95_58)]">
+                Paid in full
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="grid justify-items-end">
+          <b className="font-display text-[30px] font-extrabold leading-none tabular-nums [font-stretch:80%]">{formatRm(order.total)}</b>
+          {order.status === "AWAITING_PAYMENT" && (
+            <span className="text-[14px] text-cream-muted">
+              {half ? `Pays ${formatRm(order.amountDue)} now (half)` : "Pays in full now"}
+            </span>
           )}
         </div>
-        <span className="text-cream">{formatRm(order.total)}</span>
+      </header>
+
+      <div className="grid gap-2 text-cream">
+        <Row icon={<CalendarClock size={17} strokeWidth={1.75} />}>
+          <b>{order.type === "DELIVERY" ? "Delivery" : "Pickup"}</b> · {formatDateLabel(order.fulfilmentDate)} · {slotLabel(order.timeSlot)}
+        </Row>
+        <Row icon={<MapPin size={17} strokeWidth={1.75} />}>{address}</Row>
+        <Row icon={<ShoppingBag size={17} strokeWidth={1.75} />}>
+          <ul className="m-0 grid list-none gap-0.5 p-0">
+            {order.items.map((i) => (
+              <li key={i.packageKey}>
+                <b className="tabular-nums">{i.quantity}×</b> {i.packageName}
+                {i.caterer && !isOurs(i.caterer, house) && <span className="text-cream-faint"> · {i.caterer}</span>}
+              </li>
+            ))}
+          </ul>
+        </Row>
       </div>
 
-      <div className="grid gap-1 text-[15px] text-cream-muted">
-        <span className="text-cream">
-          {order.customerName} · {order.customerPhone}
-        </span>
-        <span>
-          {order.type === "DELIVERY" ? "Deliver" : "Pickup"} · {formatDateLabel(order.fulfilmentDate)} ·{" "}
-          {slotLabel(order.timeSlot)}
-        </span>
-        <span>{address}</span>
-        <ul className="m-0 grid list-none gap-0.5 p-0">
-          {order.items.map((i) => (
-            <li key={i.packageKey}>
-              {i.quantity}× {i.packageName}
-              {i.caterer && !isOurs(i.caterer, house) && <span className="text-cream-faint"> · {i.caterer}</span>}
-            </li>
-          ))}
-        </ul>
-        {order.status === "DEPOSIT_PAID" ? (
-          <span className="font-semibold text-cream">
-            Deposit {formatRm(order.amountDue)} received · balance to collect{" "}
-            {formatRm((Math.round((parseFloat(order.total) - parseFloat(order.amountDue)) * 100) / 100).toFixed(2))}
-          </span>
-        ) : order.status === "PAID" ? (
-          <span className="font-semibold text-cream">Paid in full</span>
-        ) : (
-          <span>
-            Pay now: {formatRm(order.amountDue)} ({order.paymentChoice === "FULL" ? "full" : "half"})
-          </span>
-        )}
-      </div>
-
-      {order.status === "AWAITING_PAYMENT" && order.customerPaidAt && (
-        <p className="m-0 text-[14px] font-semibold text-ember">
-          Customer says they have paid ({new Date(order.customerPaidAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}). Check your bank, then confirm below.
+      {hot && order.customerPaidAt && (
+        <p className="m-0 rounded-card-sm bg-ember/10 px-3.5 py-2.5 text-[15px] font-semibold text-ember">
+          Tapped Payment made on{" "}
+          {new Date(order.customerPaidAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+          . Look for {formatRm(order.amountDue)} in your bank, then confirm.
         </p>
       )}
 
@@ -140,53 +199,104 @@ function OrderCard({ order, house, onChanged }: { order: ShopOrderAdmin; house: 
         <div className="flex flex-wrap gap-2 text-[14px]">
           <span className="text-cream-faint">Receipts:</span>
           {order.receipts.map((r, i) => (
-            <a key={r.id} href={r.fileUrl} target="_blank" rel="noreferrer" className="text-cream hover:text-ember">
-              #{i + 1}
+            <a key={r.id} href={r.fileUrl} target="_blank" rel="noreferrer" className="font-semibold text-cream underline underline-offset-4 hover:text-ember">
+              Receipt {i + 1}
             </a>
           ))}
         </div>
       )}
 
-      {order.status !== "CANCELLED" && order.status !== "PAID" && (
-        <div className="flex flex-wrap gap-2 pt-1">
-          {order.status === "AWAITING_PAYMENT" && (
+      <footer className="grid gap-3 border-t border-ink-line pt-4">
+        {order.status !== "PAID" && order.status !== "CANCELLED" && (
+          <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
+            {/* The button the customer's own choice calls for comes first and filled. */}
+            {order.status === "AWAITING_PAYMENT" && half && (
+              <Button
+                size="sm"
+                loading={busy === "deposit"}
+                loadingLabel="Saving"
+                disabled={!!busy}
+                onClick={() =>
+                  void act("deposit", `${order.reference}: deposit confirmed. It is under Confirmed now.`, (t) => shopAdminMarkPayment(t, order.id, "DEPOSIT"))
+                }
+              >
+                Got the deposit · {formatRm(order.amountDue)}
+              </Button>
+            )}
             <Button
               size="sm"
-              variant="cream"
-              loading={busy === "deposit"}
+              variant={order.status === "AWAITING_PAYMENT" && half ? "cream" : "ember"}
+              loading={busy === "full"}
               loadingLabel="Saving"
               disabled={!!busy}
-              onClick={() => act("deposit", (t) => shopAdminMarkPayment(t, order.id, "DEPOSIT"))}
-            >
-              Deposit received
-            </Button>
-          )}
-          <Button
-            size="sm"
-            loading={busy === "full"}
-            loadingLabel="Saving"
-            disabled={!!busy}
-            onClick={() => act("full", (t) => shopAdminMarkPayment(t, order.id, "FULL"))}
-          >
-            {order.status === "DEPOSIT_PAID" ? "Balance received" : "Paid in full"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!!busy}
-            onClick={() => {
-              if (confirm(`Cancel order ${order.reference}?`)) {
-                void act("cancel", (t) => shopAdminCancel(t, order.id));
+              onClick={() =>
+                void act(
+                  "full",
+                  order.status === "DEPOSIT_PAID"
+                    ? `${order.reference}: balance received. Paid in full.`
+                    : `${order.reference}: paid in full. It is under Confirmed now.`,
+                  (t) => shopAdminMarkPayment(t, order.id, "FULL"),
+                )
               }
-            }}
-          >
-            Cancel
-          </Button>
+            >
+              {order.status === "DEPOSIT_PAID"
+                ? parseFloat(balanceOf(order)) > 0
+                  ? `Got the balance · ${formatRm(balanceOf(order))}`
+                  : "Mark as paid in full"
+                : `Got it all · ${formatRm(order.total)}`}
+            </Button>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={wa} target="_blank" rel="noreferrer" className={CONTACT} aria-label={`WhatsApp ${order.customerName} (opens in a new tab)`}>
+            <MessageCircle aria-hidden size={17} strokeWidth={1.75} className="text-ember" />
+            WhatsApp
+          </a>
+          <a href={`tel:${order.customerPhone}`} className={CONTACT} aria-label={`Call ${order.customerName}, ${order.customerPhone}`}>
+            <Phone aria-hidden size={16} strokeWidth={1.75} className="text-ember" />
+            {order.customerPhone}
+          </a>
+          {order.status !== "PAID" && order.status !== "CANCELLED" && (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => setCancelling(true)}
+              className="ml-auto inline-flex min-h-11 items-center px-2 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream disabled:opacity-50"
+            >
+              Cancel order
+            </button>
+          )}
         </div>
-      )}
-    </div>
+      </footer>
+
+      <Dialog
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        title={`Cancel order ${order.reference}?`}
+        description={`${order.customerName}'s order for ${formatDateLabel(order.fulfilmentDate)} leaves your lists. This cannot be undone here, so message the customer first.`}
+        confirmLabel="Cancel the order"
+        cancelLabel="Keep it"
+        confirmLoading={busy === "cancel"}
+        confirmLoadingLabel="Cancelling"
+        onConfirm={async () => {
+          await act("cancel", `${order.reference} was cancelled.`, (t) => shopAdminCancel(t, order.id));
+          setCancelling(false);
+        }}
+      />
+    </article>
   );
 }
+
+function SectionTitle({ children, count, hot }: { children: ReactNode; count: number; hot?: boolean }) {
+  return (
+    <h2 className="m-0 flex items-center gap-2.5 text-xl font-bold text-cream">
+      {children}
+      <span className={cn("rounded-full px-2.5 py-0.5 text-[14px] font-bold tabular-nums", hot ? "bg-ember text-ink" : "bg-ink-raised text-cream-muted")}>{count}</span>
+    </h2>
+  );
+}
+
+const GRID = "grid items-start gap-3 xl:grid-cols-2";
 
 export function ShopOrdersScreen() {
   // Home links here with ?tab=confirmed. The admin renders on the client only, so reading the
@@ -198,6 +308,8 @@ export function ShopOrdersScreen() {
   );
   const { refreshShopToConfirm } = useAdmin();
   const { house } = useHouseKitchen();
+  const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
   // Both lists load up front, so switching tabs shows orders straight away. A switch then
   // refreshes that tab quietly in the background (the list stays on screen meanwhile).
   const awaiting = useAdminQuery((token) => shopAdminListOrders(token, "AWAITING_PAYMENT"), []);
@@ -212,6 +324,7 @@ export function ShopOrdersScreen() {
   const switchTo = (next: Tab) => {
     if (next === tab) return;
     setTab(next);
+    setNotice(null);
     void (next === "CONFIRMED" ? confirmed : awaiting).reload();
   };
   const counts: Record<Tab, number | undefined> = {
@@ -219,6 +332,10 @@ export function ShopOrdersScreen() {
     CONFIRMED: confirmed.data?.length,
   };
   const today = klToday();
+  const shown = data?.filter((o) => matches(o, query));
+  const toCheck = shown?.filter(claimed) ?? [];
+  const unpaid = shown?.filter((o) => !claimed(o)) ?? [];
+  const card = (o: ShopOrderAdmin) => <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} onNotice={setNotice} />;
 
   return (
     <AdminPage
@@ -226,37 +343,67 @@ export function ShopOrdersScreen() {
       eyebrow="Bakar & Roast"
       lead={
         tab === "CONFIRMED"
-          ? "Paid orders from today on, by day, with what to prepare. Deposit orders show the balance still to collect."
-          : "When a customer taps Payment made, their order shows here first. Check your bank, then confirm the payment."
+          ? "Paid orders from today on, by day, with what to prepare and any balance to collect."
+          : "Orders that say paid come first. Check your bank, then confirm with one tap."
       }
     >
-      <div role="tablist" aria-label="Orders" className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => switchTo(t.key)}
-            className={cn(
-              "inline-flex min-h-11 items-center rounded-full border px-5 font-semibold transition-colors",
-              tab === t.key ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
-            )}
-          >
-            {t.label}
-            {counts[t.key] !== undefined && (
-              <span className={cn("ml-2 tabular-nums", tab === t.key ? "text-ink/60" : "text-cream-faint")}>{counts[t.key]}</span>
-            )}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Orders" className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => switchTo(t.key)}
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-full border px-5 font-semibold transition-colors",
+                tab === t.key ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
+              )}
+            >
+              {t.label}
+              {counts[t.key] !== undefined && (
+                <span className={cn("ml-2 tabular-nums", tab === t.key ? "text-ink/60" : "text-cream-faint")}>{counts[t.key]}</span>
+              )}
+            </button>
+          ))}
+        </div>
+        <label className="relative ml-auto flex min-w-[min(100%,260px)] flex-1 items-center sm:max-w-[340px]">
+          <span className="sr-only">Search orders by name, phone or reference</span>
+          <Search aria-hidden size={18} strokeWidth={1.75} className="pointer-events-none absolute left-4 text-cream-faint" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, phone or reference"
+            autoComplete="off"
+            className="min-h-11 w-full rounded-full border border-cream-faint bg-ink-raised pl-11 pr-11 text-cream placeholder:text-cream-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/25 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear the search"
+              onClick={() => setQuery("")}
+              className="absolute right-1 grid size-9 place-items-center rounded-full text-cream-muted hover:text-cream"
+            >
+              <X aria-hidden size={16} strokeWidth={2} />
+            </button>
+          )}
+        </label>
       </div>
+
+      {notice && (
+        <Banner tone={notice.tone} title={notice.title}>
+          {notice.help}
+        </Banner>
+      )}
 
       {error ? (
         <LoadError onRetry={reload} />
       ) : loading && data === undefined ? (
-        <div className="grid gap-3">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
+        <div className={GRID}>
+          <Skeleton className="h-56" />
+          <Skeleton className="h-56" />
         </div>
       ) : !data || data.length === 0 ? (
         tab === "CONFIRMED" ? (
@@ -264,49 +411,69 @@ export function ShopOrdersScreen() {
         ) : (
           <EmptyState title="No orders waiting">New orders land here as customers place them.</EmptyState>
         )
+      ) : shown && shown.length === 0 ? (
+        <EmptyState
+          title={`No order matches "${query.trim()}"`}
+          action={
+            <Button size="sm" variant="cream" onClick={() => setQuery("")}>
+              Clear the search
+            </Button>
+          }
+        >
+          Try a name, part of the phone number, or the reference (BR-…). {tab === "CONFIRMED" ? "It may still be under Awaiting payment." : "It may already be under Confirmed."}
+        </EmptyState>
       ) : tab === "CONFIRMED" ? (
         <div className="grid gap-8">
-          {byDay(data).map((day) => (
-            <section key={day.date} aria-label={formatDateLabel(day.date)} className="grid gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-line pb-2">
-                <h2 className="m-0 text-xl font-semibold text-cream">
-                  {day.date === today ? "Today · " : ""}
-                  {formatDateLabel(day.date)}
-                </h2>
-                <span className="text-cream-muted">
-                  {day.orders.length} {day.orders.length === 1 ? "order" : "orders"}
-                </span>
-              </div>
-              <div className="grid gap-2 rounded-card-sm bg-ink-raised p-4">
-                <span className="type-eyebrow text-cream-faint">To prepare</span>
-                <ul className="m-0 grid list-none gap-1 p-0 sm:grid-cols-2">
-                  {day.prep.map((it) => (
-                    <li key={`${it.caterer}|${it.name}`} className="flex gap-2 text-cream">
-                      <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
-                      <span>
-                        {it.name}
-                        {it.caterer && !isOurs(it.caterer, house) && (
-                          <span className="text-cream-faint"> · {it.caterer}</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              {day.orders.map((o) => (
-                <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} />
-              ))}
-            </section>
-          ))}
+          {byDay(shown ?? []).map((day) => {
+            const collect = day.orders.reduce((n, o) => n + (o.status === "DEPOSIT_PAID" ? parseFloat(balanceOf(o)) : 0), 0);
+            return (
+              <section key={day.date} aria-label={formatDateLabel(day.date)} className="grid gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-line pb-2">
+                  <h2 className="m-0 text-xl font-bold text-cream">
+                    {day.date === today ? "Today · " : ""}
+                    {formatDateLabel(day.date)}
+                  </h2>
+                  <span className="text-cream-muted">
+                    {day.orders.length} {day.orders.length === 1 ? "order" : "orders"}
+                    {collect > 0 && <b className="text-ember"> · collect {formatRm(collect.toFixed(2))} on the day</b>}
+                  </span>
+                </div>
+                <div className="grid gap-2 rounded-card-sm border border-cream-faint p-4">
+                  <span className="type-eyebrow text-cream-faint">To prepare</span>
+                  <ul className="m-0 grid list-none gap-1 p-0 sm:grid-cols-2">
+                    {day.prep.map((it) => (
+                      <li key={`${it.caterer}|${it.name}`} className="flex gap-2 text-cream">
+                        <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
+                        <span>
+                          {it.name}
+                          {it.caterer && !isOurs(it.caterer, house) && <span className="text-cream-faint"> · {it.caterer}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className={GRID}>{day.orders.map(card)}</div>
+              </section>
+            );
+          })}
         </div>
       ) : (
-        <div className="grid gap-3">
-          {/* Orders the customer says are paid come first: they are the ones to check. */}
-          {[...data]
-            .sort((a, b) => Number(!!b.customerPaidAt && b.status === "AWAITING_PAYMENT") - Number(!!a.customerPaidAt && a.status === "AWAITING_PAYMENT"))
-            .map((o) => (
-              <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} />
-            ))}
+        <div className="grid gap-8">
+          {toCheck.length > 0 && (
+            <section aria-label="Payments to check" className="grid gap-3">
+              <SectionTitle count={toCheck.length} hot>
+                Check these payments
+              </SectionTitle>
+              <div className={GRID}>{toCheck.map(card)}</div>
+            </section>
+          )}
+          {unpaid.length > 0 && (
+            <section aria-label="Not paid yet" className="grid gap-3">
+              <SectionTitle count={unpaid.length}>Not paid yet</SectionTitle>
+              <p className="m-0 -mt-1 text-cream-muted">These customers ordered but have not said they paid. Nothing to do unless the money is already in your bank.</p>
+              <div className={GRID}>{unpaid.map(card)}</div>
+            </section>
+          )}
         </div>
       )}
     </AdminPage>
