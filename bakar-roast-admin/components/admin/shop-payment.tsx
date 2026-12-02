@@ -242,20 +242,6 @@ export function ShopSettingsForm({
               </p>
             )}
           </Block>
-
-          <Block title="Pickup address">
-            <TextareaField
-              size="sm"
-              label="Where customers collect pickup orders"
-              optional
-              rows={3}
-              maxLength={300}
-              placeholder={"12, Jalan SS 2/3\nTaman SEA, 47300 Petaling Jaya, Selangor"}
-              help="Shown in full on the thank-you page once a pickup customer has paid, with a Google Maps link. Until then they only see the area."
-              value={d.pickupAddress}
-              onChange={(e) => set({ pickupAddress: e.target.value })}
-            />
-          </Block>
         </div>
 
         <div className={cn("grid min-w-0 content-start gap-4", section !== "contact" && "hidden")}>
@@ -288,6 +274,20 @@ export function ShopSettingsForm({
               error={emailError}
               onChange={(e) => set({ notifyEmail: e.target.value })}
               className="max-w-[420px]"
+            />
+          </Block>
+
+          <Block title="Pickup address">
+            <TextareaField
+              size="sm"
+              label="Where customers collect pickup orders"
+              optional
+              rows={3}
+              maxLength={300}
+              placeholder={"12, Jalan SS 2/3\nTaman SEA, 47300 Petaling Jaya, Selangor"}
+              help="Shown in full on the thank-you page once a pickup customer has paid, with a Google Maps link. Until then they only see the area."
+              value={d.pickupAddress}
+              onChange={(e) => set({ pickupAddress: e.target.value })}
             />
           </Block>
         </div>
