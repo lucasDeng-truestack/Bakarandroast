@@ -28,7 +28,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-14 gap-5 text-base",
-        md: "h-12 gap-4 text-[15px]",
+        md: "h-12 gap-4 text-[16px]",
         sm: "h-11 justify-center gap-2 px-5 text-sm",
       },
       chip: { true: "", false: "" },

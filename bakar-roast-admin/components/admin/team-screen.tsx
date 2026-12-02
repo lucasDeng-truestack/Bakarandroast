@@ -67,7 +67,7 @@ export function TeamPanel() {
               <h2 id="team-list" className="m-0 text-lg font-bold">
                 {plural(q.data.length, "account")}
               </h2>
-              <span className="text-[13px] text-cream-muted">Roles are set later.</span>
+              <span className="text-[14px] text-cream-muted">Roles are set later.</span>
             </div>
             {q.error ? <LoadError onRetry={q.reload} /> : null}
             {notice && (
@@ -133,10 +133,10 @@ function MemberRow({
           <span className="grid min-w-0 gap-0.5">
             <b className="text-base [overflow-wrap:anywhere]">
               {name}
-              {self && <span className="ml-2 text-[13px] font-normal text-cream-muted">(you)</span>}
+              {self && <span className="ml-2 text-[14px] font-normal text-cream-muted">(you)</span>}
             </b>
-            {m.displayName?.trim() && <span className="text-[13px] text-cream-muted [overflow-wrap:anywhere]">{m.email}</span>}
-            <span className="text-[13px] text-cream-faint">Added {addedOn(m.createdAt)}</span>
+            {m.displayName?.trim() && <span className="text-[14px] text-cream-muted [overflow-wrap:anywhere]">{m.email}</span>}
+            <span className="text-[14px] text-cream-faint">Added {addedOn(m.createdAt)}</span>
           </span>
         </div>
         <span className="type-admin-meta inline-flex h-7 flex-none items-center gap-1.5 rounded-full border border-cream-faint pl-2 pr-2.5 text-cream">
@@ -297,7 +297,7 @@ function PasswordForm({
           onChange={(e) => setConfirm(e.target.value)}
         />
       </div>
-      <p className="m-0 text-[13px] text-cream-muted">
+      <p className="m-0 text-[14px] text-cream-muted">
         {self ? "Your other devices will be signed out." : "They will be signed out on every device."}
       </p>
       {failed && (
@@ -399,7 +399,7 @@ function AddMember({ onStart, onAdded }: { onStart: () => void; onAdded: (m: Tea
             Add member
           </Button>
         </div>
-        <p className="m-0 text-[13px] text-cream-muted">They can sign in straight away.</p>
+        <p className="m-0 text-[14px] text-cream-muted">They can sign in straight away.</p>
       </form>
     </Block>
   );

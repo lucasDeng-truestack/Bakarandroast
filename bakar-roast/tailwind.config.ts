@@ -29,6 +29,8 @@ const config: Config = {
           heat: "rgb(var(--ember-heat) / <alpha-value>)",
           glow: "rgb(var(--ember-glow) / <alpha-value>)",
         },
+        // Christmas accent (components/festive.tsx).
+        pine: "rgb(var(--pine) / <alpha-value>)",
         // Band-aware colours. <Band tone="cream"> (or any [data-tone="cream"])
         // flips these, so accents, eyebrows and focus rings follow the band.
         tone: {
@@ -66,6 +68,14 @@ const config: Config = {
       transitionDuration: {
         800: "800ms",
         900: "900ms",
+      },
+      // One step up from Tailwind's defaults: the whole site reads slightly larger.
+      fontSize: {
+        xs: ["13px", { lineHeight: "1.4" }],
+        sm: ["15px", { lineHeight: "1.45" }],
+        base: ["17px", { lineHeight: "1.5" }],
+        lg: ["19px", { lineHeight: "1.45" }],
+        xl: ["21px", { lineHeight: "1.4" }],
       },
       fontFamily: {
         display: ["var(--font-display)", "Arial Narrow", "system-ui", "sans-serif"],

@@ -28,7 +28,7 @@ export function StepCards({ steps }: { steps: { title: string; line: string }[] 
           </span>
           <div className="grid gap-2">
             <h3 className="display-sm m-0">{s.title}</h3>
-            <p className="m-0 text-[15px] text-cream-muted">{s.line}</p>
+            <p className="m-0 text-[16px] text-cream-muted">{s.line}</p>
           </div>
         </motion.li>
       ))}

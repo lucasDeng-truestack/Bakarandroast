@@ -8,6 +8,8 @@ import { Eyebrow } from "@/components/ui/headline";
 import { EmptyState } from "@/components/ui/banner";
 import { OrderFlow } from "@/components/shop/order-flow";
 import { ContinueOrder } from "@/components/shop/continue-order";
+import { FestiveChip, Snowfall } from "@/components/festive";
+import { festiveYear, isFestive } from "@/lib/season";
 
 export const metadata: Metadata = {
   title: "Order Now | Bakar & Roast",
@@ -23,12 +25,17 @@ export default async function OrderPage() {
     safe(getShopAvailability(), null),
   ]);
 
+  const festive = isFestive();
   return (
-    <Band className="!pt-[clamp(120px,15vw,200px)]">
-      <Container className="mb-10 max-w-[640px] grid gap-5">
+    <Band className="relative !pt-[clamp(120px,15vw,200px)]">
+      {festive && <Snowfall className="h-[min(520px,70svh)]" />}
+      <Container className="relative mb-10 max-w-[640px] grid gap-5">
         <div className="grid gap-3">
           <Eyebrow>Order Now</Eyebrow>
-          <h1 className="display-lg m-0 text-cream">Real smoke, to your table.</h1>
+          <h1 className="display-lg m-0 text-cream">
+            {festive ? "A real-smoke Christmas, to your table." : "Real smoke, to your table."}
+          </h1>
+          {festive && <FestiveChip>Christmas {festiveYear()} orders are open</FestiveChip>}
         </div>
         <ContinueOrder />
       </Container>

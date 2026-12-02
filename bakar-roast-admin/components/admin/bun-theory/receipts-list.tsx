@@ -58,7 +58,7 @@ export function ReceiptsScreen() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <b className="block text-base [overflow-wrap:anywhere]">{o.customerName}</b>
-                        <span className="text-[13px] text-cream-muted">
+                        <span className="text-[14px] text-cream-muted">
                           <span className="font-bold tracking-[0.04em]">{orderRef(o)}</span> · {formatOrderTime(o.createdAt)}
                         </span>
                       </div>

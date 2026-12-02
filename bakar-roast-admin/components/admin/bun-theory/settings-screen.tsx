@@ -93,7 +93,7 @@ export function BunTheorySettingsForm({
     <div className={cn("grid min-w-0 content-start gap-4", section !== "ordering" && "hidden")}>
       <Block title="Ordering">
         <OrderingToggle initial={initial.orderingEnabled} confirmed={confirmed} save={save} />
-        <p className="m-0 text-[13px] text-cream-muted">
+        <p className="m-0 text-[14px] text-cream-muted">
           Set time windows and limits in{" "}
           <Link href="/admin/bun-theory/batches" className="font-semibold text-cream underline">
             Batches
@@ -134,7 +134,7 @@ export function BunTheorySettingsForm({
 
     <div className={cn("grid min-w-0 content-start gap-4", section !== "outlet" && "hidden")}>
       <Block title="Outlet, fees and tax">
-        <p className="m-0 text-[13px] text-cream-muted">
+        <p className="m-0 text-[14px] text-cream-muted">
           Shown in the storefront header and used for checkout totals. Tax is included in the total shown (SST).
         </p>
         <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -420,7 +420,7 @@ function PaymentQr({ initial, save }: { initial: string; save: Save }) {
 
   return (
     <Block title="Payment QR">
-      <p className="m-0 text-[13px] text-cream-muted">Shown when customers choose Pay now at checkout.</p>
+      <p className="m-0 text-[14px] text-cream-muted">Shown when customers choose Pay now at checkout.</p>
       <div className="flex flex-wrap items-start gap-4">
         <QrFrame>
           {src ? (
@@ -462,7 +462,7 @@ function PaymentQr({ initial, save }: { initial: string; save: Save }) {
               </Button>
             )}
           </div>
-          <p id="qr-rule" className="m-0 text-[13px] text-cream-muted">
+          <p id="qr-rule" className="m-0 text-[14px] text-cream-muted">
             {QR_UPLOAD_RULE} It saves as soon as you pick it.
           </p>
         </div>

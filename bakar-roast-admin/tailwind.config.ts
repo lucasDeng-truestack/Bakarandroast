@@ -67,6 +67,14 @@ const config: Config = {
         800: "800ms",
         900: "900ms",
       },
+      // One step up from Tailwind's defaults: the whole site reads slightly larger.
+      fontSize: {
+        xs: ["13px", { lineHeight: "1.4" }],
+        sm: ["15px", { lineHeight: "1.45" }],
+        base: ["17px", { lineHeight: "1.5" }],
+        lg: ["19px", { lineHeight: "1.45" }],
+        xl: ["21px", { lineHeight: "1.4" }],
+      },
       fontFamily: {
         display: ["var(--font-display)", "Arial Narrow", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],

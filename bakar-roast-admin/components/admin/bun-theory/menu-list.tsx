@@ -147,7 +147,7 @@ export function MenuScreen() {
                         <b className="tabular-nums">{formatRM(moneyCents(item.price) ?? 0)}</b>
                         {item.category ? <span className="text-cream-muted"> · {item.category}</span> : null}
                       </span>
-                      <span className={cn("text-[13px]", item.soldOut ? "font-semibold text-cream" : "text-cream-muted")}>
+                      <span className={cn("text-[14px]", item.soldOut ? "font-semibold text-cream" : "text-cream-muted")}>
                         {itemMeta(item)}
                       </span>
                     </div>

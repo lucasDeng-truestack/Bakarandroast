@@ -69,8 +69,8 @@ export function StickyBar({
     <div className={cn("fixed inset-x-0 bottom-0 z-40 bg-gradient-to-b from-transparent to-ink to-45% px-[max(16px,env(safe-area-inset-left))] pb-[calc(12px+env(safe-area-inset-bottom))] pt-6 lg:hidden", className)}>
       <div className="flex items-center justify-between gap-3 rounded-full border border-ink-line bg-ink-raised py-2.5 pl-[18px] pr-2.5">
         <div className="min-w-0 flex-1">
-          <small className="line-clamp-2 block text-[13px] text-cream-muted">{summary}</small>
-          <b className="whitespace-nowrap text-[15px]">{step}</b>
+          <small className="line-clamp-2 block text-[14px] text-cream-muted">{summary}</small>
+          <b className="whitespace-nowrap text-[16px]">{step}</b>
         </div>
         {action}
       </div>

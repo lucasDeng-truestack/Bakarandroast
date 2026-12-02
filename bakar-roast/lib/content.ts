@@ -49,8 +49,11 @@ export const bookCta = { label: "Order Now", href: "/order" };
 
 export const footerColumns: {
   title: string;
-  /** `whatsapp`: the footer shows the business number after the label. */
-  links: { label: string; href: string; external?: boolean; whatsapp?: boolean }[];
+  /**
+   * `whatsapp`: the footer shows the business number beside a WhatsApp icon.
+   * `social`: shown as an icon only (the label becomes its accessible name).
+   */
+  links: { label: string; href: string; external?: boolean; whatsapp?: boolean; social?: "instagram" }[];
 }[] = [
   {
     title: "Order",
@@ -70,7 +73,7 @@ export const footerColumns: {
         href: waLink("Hi Bakar & Roast, I've got a question."),
         external: true,
       },
-      { label: "Instagram", href: brand.instagramUrl, external: true },
+      { label: "Bakar & Roast on Instagram", href: brand.instagramUrl, external: true, social: "instagram" },
     ],
   },
 ];

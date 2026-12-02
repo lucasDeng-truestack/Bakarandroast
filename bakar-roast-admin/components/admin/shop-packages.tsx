@@ -162,7 +162,7 @@ export function ShopPackagesScreen() {
                           <b className="tabular-nums">{formatRM(moneyCents(pkg.price) ?? 0)}</b>
                           {pkg.tagline ? <span className="text-cream-muted"> · {pkg.tagline}</span> : null}
                         </span>
-                        <span className="text-[13px] text-cream-muted">
+                        <span className="text-[14px] text-cream-muted">
                           {pkg.images.length === 0 ? "No photo yet" : pkg.images.length === 1 ? "1 photo" : `${pkg.images.length} photos`}
                           {" · "}
                           {pkg.includes.length === 1 ? "1 item included" : `${pkg.includes.length} items included`}

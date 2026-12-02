@@ -74,7 +74,7 @@ export function Stat({
           <sup className="static ml-1 align-top leading-none text-[0.3em] normal-case tracking-normal text-tone-accent">{unit}</sup>
         )}
       </div>
-      <p aria-hidden className={cn("mb-0 mt-3 text-[15px] text-tone-muted")}>
+      <p aria-hidden className={cn("mb-0 mt-3 text-[16px] text-tone-muted")}>
         {label}
       </p>
     </div>

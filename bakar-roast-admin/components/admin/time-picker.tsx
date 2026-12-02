@@ -78,7 +78,7 @@ export function TimePicker({
 
   return (
     <div ref={root} className="relative grid gap-2">
-      <label htmlFor={id} className="text-[13px] font-semibold text-cream">
+      <label htmlFor={id} className="text-[14px] font-semibold text-cream">
         {label}
       </label>
       <button
@@ -157,7 +157,7 @@ export function TimePicker({
                 onClick={() => pick(t)}
                 aria-pressed={value === t}
                 className={cn(
-                  "min-h-10 rounded-card-sm text-[13px] font-semibold tabular-nums transition-colors",
+                  "min-h-10 rounded-card-sm text-[14px] font-semibold tabular-nums transition-colors",
                   value === t
                     ? "bg-ember text-ink"
                     : "bg-ink-raised text-cream hover:shadow-[inset_0_0_0_1px_theme(colors.cream.DEFAULT)]",

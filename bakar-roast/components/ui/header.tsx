@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { Magnetic } from "@/components/magnetic";
-import { ThemeToggle } from "@/components/theme";
 import { AccountMenu, AccountMenuRows } from "@/components/account/account-menu";
 
 /** The logo, linking home. */
@@ -119,7 +118,7 @@ export function Header() {
                       href={item.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center text-[15px] font-semibold text-cream-muted no-underline transition-colors hover:text-cream"
+                      className="inline-flex min-h-11 items-center text-[16px] font-semibold text-cream-muted no-underline transition-colors hover:text-cream"
                     >
                       {item.label}
                     </a>
@@ -129,7 +128,7 @@ export function Header() {
                     <Link
                       href={item.href}
                       aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
-                      className="inline-flex min-h-11 items-center text-[15px] font-semibold text-cream-muted no-underline transition-colors hover:text-cream aria-[current=page]:text-cream"
+                      className="inline-flex min-h-11 items-center text-[16px] font-semibold text-cream-muted no-underline transition-colors hover:text-cream aria-[current=page]:text-cream"
                     >
                       {item.label}
                     </Link>
@@ -140,7 +139,6 @@ export function Header() {
           </nav>
 
           <div className="flex items-center gap-3">
-          <ThemeToggle />
           <AccountMenu className="hidden lg:block" />
           <Magnetic className="hidden lg:inline-block">
             <Button href={bookCta.href} size="md">

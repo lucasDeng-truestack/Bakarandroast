@@ -21,7 +21,7 @@ export function SettingsRail({ title, rows, note }: { title: string; rows: RailR
           </div>
         ))}
       </dl>
-      <p className="m-0 text-[13px] text-cream-muted">{note}</p>
+      <p className="m-0 text-[14px] text-cream-muted">{note}</p>
     </aside>
   );
 }

@@ -46,7 +46,7 @@ export function PhoneField({
   const errorId = `${base}-error`;
   return (
     <div className={cn("grid gap-2", className)}>
-      <label htmlFor={base} className={cn("font-semibold text-cream", size === "md" ? "text-sm" : "text-[13px]")}>
+      <label htmlFor={base} className={cn("font-semibold text-cream", size === "md" ? "text-sm" : "text-[14px]")}>
         {label}
         {optional && <span className="font-normal text-cream-faint"> (optional)</span>}
       </label>

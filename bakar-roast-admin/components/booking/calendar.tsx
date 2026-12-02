@@ -16,7 +16,7 @@ const DOW_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 
 /** Base look of every day cell: at least 44px, square, 16px radius, centred number. */
 export const dayCell =
-  "relative grid aspect-square min-h-11 w-full place-items-center rounded-card-sm p-0 text-[15px] font-medium text-cream-faint";
+  "relative grid aspect-square min-h-11 w-full place-items-center rounded-card-sm p-0 text-[16px] font-medium text-cream-faint";
 
 /**
  * The month frame: title with previous and next buttons, a grid slot, a legend slot and a
@@ -66,7 +66,7 @@ export function CalendarShell({
       </div>
       {children}
       {legend && (
-        <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-[13px] text-cream-muted">{legend}</ul>
+        <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-[14px] text-cream-muted">{legend}</ul>
       )}
       {footer}
     </div>

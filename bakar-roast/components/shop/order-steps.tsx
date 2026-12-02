@@ -19,7 +19,7 @@ export function OrderSteps({ current, className }: { current: OrderStep; classNa
             key={name}
             aria-current={state === "current" ? "step" : undefined}
             className={cn(
-              "grid flex-1 gap-2 text-[13px] font-semibold transition-colors duration-300",
+              "grid flex-1 gap-2 text-[14px] font-semibold transition-colors duration-300",
               state === "done" && "text-cream-muted",
               state === "current" && "text-cream",
               state === "ahead" && "text-cream-faint",

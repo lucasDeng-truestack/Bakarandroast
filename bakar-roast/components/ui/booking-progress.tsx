@@ -25,7 +25,7 @@ export function BookingProgress({
   onBack?: () => void;
   className?: string;
 }) {
-  const back = "inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-cream-muted hover:text-cream";
+  const back = "inline-flex min-h-11 items-center gap-2 text-[16px] font-semibold text-cream-muted hover:text-cream";
   const backContent = (
     <>
       <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
@@ -53,7 +53,7 @@ export function BookingProgress({
               key={name}
               aria-current={state === "current" ? "step" : undefined}
               className={cn(
-                "grid flex-1 gap-2 text-[13px] font-semibold transition-colors duration-300",
+                "grid flex-1 gap-2 text-[14px] font-semibold transition-colors duration-300",
                 state === "done" && "text-cream-muted",
                 state === "current" && "text-cream",
                 state === "ahead" && "text-cream-faint",

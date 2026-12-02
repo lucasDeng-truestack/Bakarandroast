@@ -138,7 +138,7 @@ function OrderDetailView({
                   <dd className="m-0 text-lg font-bold tabular-nums text-ember">{formatRM(money.totalCents)}</dd>
                 </div>
                 {money.taxCents !== null && (
-                  <div className="flex justify-between gap-3 text-[13px] text-cream-muted">
+                  <div className="flex justify-between gap-3 text-[14px] text-cream-muted">
                     <dt>Includes tax</dt>
                     <dd className="m-0 tabular-nums">{formatRM(money.taxCents)}</dd>
                   </div>

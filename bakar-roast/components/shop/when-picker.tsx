@@ -38,8 +38,8 @@ function servingHours(slots: string[]): string {
 
 /**
  * The date and time picker at checkout. A month calendar shows every day and why it can or cannot
- * be picked (before our first cooking day, closed, too far ahead), with the ordering timeline
- * above it, so a customer never has to guess from a blank native date field. Times for the picked
+ * be picked (before our first cooking day, closed, too far ahead), so a customer never has to
+ * guess from a blank native date field. Times for the picked
  * day are buttons, since each day can serve different hours.
  */
 export function WhenPicker({
@@ -62,7 +62,6 @@ export function WhenPicker({
   const today = klToday();
   const slotsByDate = useMemo(() => new Map(avail.days.map((d) => [d.date, d.slots])), [avail.days]);
   const firstOpen = avail.days[0]?.date ?? avail.minDate;
-  const lastOpen = avail.days[avail.days.length - 1]?.date ?? avail.maxDate;
 
   const [view, setView] = useState(() => monthOf(date || firstOpen));
   const firstMonth = Math.min(monthIndex(monthOf(today)), monthIndex(monthOf(firstOpen)));
@@ -83,42 +82,8 @@ export function WhenPicker({
 
   const daySlots = date ? (slotsByDate.get(date) ?? []) : [];
 
-  // The ordering timeline: when orders open, the first day we cook, and how far ahead we take.
-  const timeline = [
-    avail.ordersOpenDate
-      ? {
-          label: avail.ordersOpen ? "Pre-orders opened" : "Pre-orders open",
-          value: formatDateLabel(avail.ordersOpenDate),
-          done: avail.ordersOpen,
-        }
-      : { label: "Ordering", value: "Open now", done: true },
-    { label: "First day we cook", value: formatDateLabel(firstOpen), done: today >= firstOpen },
-    { label: "Booking up to", value: formatDateLabel(lastOpen), done: false },
-  ];
-
   return (
     <div className="grid gap-6">
-      <ol className="m-0 grid list-none gap-0 rounded-card-sm border border-cream-faint p-0 sm:grid-cols-3">
-        {timeline.map((t, i) => (
-          <li
-            key={t.label}
-            className={cn(
-              "grid gap-1 px-5 py-4",
-              i > 0 && "border-t border-ink-line sm:border-l sm:border-t-0",
-            )}
-          >
-            <span className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-cream-faint">
-              <span
-                aria-hidden
-                className={cn("h-2 w-2 rounded-full", t.done ? "bg-ember" : "border border-cream-faint")}
-              />
-              {t.label}
-            </span>
-            <span className="font-semibold text-cream">{t.value}</span>
-          </li>
-        ))}
-      </ol>
-
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
         <div className="grid gap-2">
           <CalendarShell
@@ -178,11 +143,9 @@ export function WhenPicker({
             <h4 className="m-0 text-sm font-semibold text-cream">
               {date && daySlots.length > 0 ? `Times on ${formatDateLabel(date)}` : "Time"}
             </h4>
-            <p className="type-small m-0 text-cream-muted">
-              {date && daySlots.length > 0
-                ? `Serving ${servingHours(daySlots)} that day. Malaysia time (GMT+8).`
-                : "Pick a date to see the times we serve that day."}
-            </p>
+            {!(date && daySlots.length > 0) && (
+              <p className="type-small m-0 text-cream-muted">Pick a date to see the times we serve that day.</p>
+            )}
           </div>
           {daySlots.length > 0 && (
             <div role="radiogroup" aria-label="Time" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-2">
@@ -194,7 +157,7 @@ export function WhenPicker({
                   aria-checked={slot === s}
                   onClick={() => onSlot(s)}
                   className={cn(
-                    "min-h-12 rounded-card-sm border px-3 text-[15px] font-semibold transition-colors",
+                    "min-h-12 rounded-card-sm border px-3 text-[16px] font-semibold transition-colors",
                     slot === s
                       ? "border-ember bg-ember text-ink"
                       : "border-cream-faint text-cream hover:border-cream",

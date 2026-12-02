@@ -69,7 +69,7 @@ export function BackLink({ label, href }: { label: string; href: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 w-fit items-center gap-2 text-[15px] font-semibold text-cream-muted no-underline hover:text-cream"
+      className="inline-flex min-h-11 w-fit items-center gap-2 text-[16px] font-semibold text-cream-muted no-underline hover:text-cream"
     >
       <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
       {label}

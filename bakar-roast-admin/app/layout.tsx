@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { SmoothScroll } from "@/components/smooth-scroll";
-import { ThemeScript } from "@/components/theme";
 
 // Display face. The wdth axis is required for the condensed width 80 cut; opsz keeps big
 // headlines on the display optical size. Kept in parity with the public site so the admin
@@ -32,9 +31,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the theme inline script sets data-theme on <html> before hydration.
-    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={`${bricolage.variable} ${figtree.variable}`} suppressHydrationWarning>
       <body className="min-h-screen bg-ink font-sans text-cream antialiased">
-        <ThemeScript />
         <SmoothScroll>{children}</SmoothScroll>
       </body>
     </html>

@@ -272,7 +272,7 @@ function BoardCard({
           {order.customerName}
           {fresh && <span className="type-admin-meta ml-2 align-middle text-ember">Just in</span>}
         </b>
-        <span className="text-[13px] text-cream-muted">
+        <span className="text-[14px] text-cream-muted">
           <Link
             href={`/admin/bun-theory/orders/${order.id}`}
             className="whitespace-nowrap font-bold tracking-[0.04em] text-cream-muted underline-offset-2 hover:text-cream hover:underline"

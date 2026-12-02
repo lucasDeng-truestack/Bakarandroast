@@ -7,7 +7,7 @@ export function ErrorMark({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "grid h-5 w-5 flex-none place-items-center rounded-full bg-ember-heat text-[13px] font-extrabold leading-none text-cream",
+        "grid h-5 w-5 flex-none place-items-center rounded-full bg-ember-heat text-[14px] font-extrabold leading-none text-cream",
         className,
       )}
     >

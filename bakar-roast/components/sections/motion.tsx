@@ -174,7 +174,7 @@ export function PhotoNote({ note, className }: { note: string; className?: strin
   return (
     <span
       className={cn(
-        "absolute bottom-4 left-4 max-w-[32ch] rounded-lg bg-ink/80 px-2.5 py-1.5 text-[13px] leading-[1.3] text-cream",
+        "absolute bottom-4 left-4 max-w-[32ch] rounded-lg bg-ink/80 px-2.5 py-1.5 text-[14px] leading-[1.3] text-cream",
         className,
       )}
     >

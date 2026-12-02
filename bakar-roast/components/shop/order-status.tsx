@@ -29,7 +29,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-ink-line py-2.5 last:border-b-0">
       <div className="grid">
-        <span className="text-[12px] uppercase tracking-wide text-cream-faint">{label}</span>
+        <span className="text-[13px] uppercase tracking-wide text-cream-faint">{label}</span>
         <span className="font-semibold text-cream">{value}</span>
       </div>
       <button
@@ -43,7 +43,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
             /* clipboard blocked: the value is visible to copy by hand */
           }
         }}
-        className="flex items-center gap-1.5 rounded-full border border-cream-faint px-3 py-1.5 text-[13px] text-cream hover:border-ember"
+        className="flex items-center gap-1.5 rounded-full border border-cream-faint px-3 py-1.5 text-[14px] text-cream hover:border-ember"
       >
         {copied ? <Check size={14} /> : <Copy size={14} />}
         {copied ? "Copied" : "Copy"}
@@ -191,7 +191,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
           <span className="font-semibold text-cream">Total</span>
           <span className="font-semibold text-cream">{formatRm(order.total)}</span>
         </div>
-        <dl className="m-0 grid gap-1.5 text-[14px]">
+        <dl className="m-0 grid gap-1.5 text-[15px]">
           <div className="flex justify-between gap-3">
             <dt className="text-cream-faint">When</dt>
             <dd className="m-0 text-right text-cream">
@@ -210,7 +210,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
           </div>
         </dl>
         {order.type === "DELIVERY" && (
-          <p className="m-0 text-[13px] text-cream-muted">
+          <p className="m-0 text-[14px] text-cream-muted">
             Delivery fee is arranged over WhatsApp and is not in this total yet.
           </p>
         )}
@@ -233,7 +233,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
           </h1>
           <span
             className={cn(
-              "rounded-full px-3 py-1 text-[12px] font-semibold uppercase tracking-wide",
+              "rounded-full px-3 py-1 text-[13px] font-semibold uppercase tracking-wide",
               status.tone === "wait" && "bg-ember/15 text-ember",
               status.tone === "ok" && "bg-ember/15 text-ember",
               status.tone === "done" && "bg-ember text-ink",
@@ -253,11 +253,11 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
               : "Save this page. The link is your order."}
         </p>
         {toPay && (
-          <p className="m-0 text-[13px] text-cream-muted">
+          <p className="m-0 text-[14px] text-cream-muted">
             Switching to your banking app is fine. This page stays saved to its link.
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-5 text-[14px]">
+        <div className="flex flex-wrap items-center gap-x-5 text-[15px]">
           <button type="button" onClick={copyLink} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember">
             <Copy aria-hidden size={14} />
             {linkCopied ? "Link copied" : "Copy order link"}
@@ -284,7 +284,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             <h2 className="display-sm m-0 text-cream">
               {checking ? `Payment of ${formatRm(order.amountDue)}` : `Pay ${formatRm(order.amountDue)}`}
             </h2>
-            <p className="m-0 text-[15px] text-cream-muted">
+            <p className="m-0 text-[16px] text-cream-muted">
               {order.paymentChoice === "FULL" ? "The full total." : "Half now, the rest later."}{" "}
               {qrSrc ? "Transfer by bank or scan the QR" : "Transfer by bank"}, then let us know{toPay ? " to place the order" : ""}.
             </p>
@@ -297,7 +297,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
               {pay.accountName && <CopyRow label="Account name" value={pay.accountName} />}
               {pay.accountNumber && <CopyRow label="Account number" value={pay.accountNumber} />}
               <CopyRow label="Transfer reference" value={order.reference} />
-              <p className="m-0 pt-2 text-[13px] text-cream-muted">
+              <p className="m-0 pt-2 text-[14px] text-cream-muted">
                 Put the reference in your bank&apos;s reference or recipient note, so we can match the payment to
                 your order.
               </p>
@@ -323,12 +323,12 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   </span>
                 </button>
                 <div className="grid gap-1 sm:justify-items-center">
-                <span className="text-[13px] text-cream-muted">Scan to pay, or tap to enlarge</span>
+                <span className="text-[14px] text-cream-muted">Scan to pay, or tap to enlarge</span>
                 <a
                   href={qrSrc}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 text-[13px] text-cream hover:text-ember"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-[14px] text-cream hover:text-ember"
                 >
                   <Download aria-hidden size={14} /> Open QR to save it
                 </a>
@@ -364,11 +364,11 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             <div className="grid gap-1">
               <span className="type-eyebrow text-cream-faint">{checking ? "Payment sent" : "To pay now"}</span>
               <b className="display-sm text-cream">{formatRm(order.amountDue)}</b>
-              <span className="text-[13px] text-cream-muted">Reference {order.reference}</span>
+              <span className="text-[14px] text-cream-muted">Reference {order.reference}</span>
             </div>
             {toPay ? (
               <>
-                <p className="m-0 text-[14px] text-cream-muted">
+                <p className="m-0 text-[15px] text-cream-muted">
                   After you pay, tell us one of these ways<span className="lg:hidden"> (buttons at the bottom of the screen)</span>:
                 </p>
                 {/* On a phone these two live in the bar fixed to the bottom of the screen, so they show once. */}
@@ -383,7 +383,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   I&apos;ve paid, no receipt to upload
                 </Button>
                 </div>
-                <p className="m-0 text-[13px] text-cream-muted">
+                <p className="m-0 text-[14px] text-cream-muted">
                   Rather send it on WhatsApp?{" "}
                   <button type="button" onClick={sendReceiptOnWhatsApp} className="font-semibold text-cream underline hover:text-ember">
                     Open WhatsApp
@@ -391,7 +391,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   , then tap &ldquo;I&apos;ve paid&rdquo; above.
                 </p>
                 {pageQr && (
-                  <p className="m-0 hidden text-[13px] text-cream-muted lg:block">
+                  <p className="m-0 hidden text-[14px] text-cream-muted lg:block">
                     Receipt on your phone?{" "}
                     <button type="button" onClick={() => setPhoneQrOpen(true)} className="font-semibold text-cream underline hover:text-ember">
                       Open this page on your phone
@@ -402,7 +402,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
               </>
             ) : (
               <>
-                <p className="m-0 flex gap-2 text-[14px] text-cream">
+                <p className="m-0 flex gap-2 text-[15px] text-cream">
                   <BadgeCheck aria-hidden size={18} className="mt-0.5 flex-none text-ember" />
                   <span>
                     {receiptIn ? "Receipt received." : "You told us you have paid."} We are checking it and will confirm on
@@ -410,7 +410,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   </span>
                 </p>
                 {receiptIn && (
-                  <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">
+                  <ul className="m-0 grid list-none gap-1.5 p-0 text-[14px]">
                     {order.receipts.map((r) => (
                       <li key={r.id} className="flex items-center gap-2 text-cream-muted">
                         <Check size={14} className="flex-none text-ember" />
@@ -425,7 +425,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="w-fit text-[13px] font-semibold text-cream-muted underline hover:text-cream disabled:no-underline"
+                  className="w-fit text-[14px] font-semibold text-cream-muted underline hover:text-cream disabled:no-underline"
                 >
                   {uploading ? "Uploading" : receiptIn ? "Upload another receipt" : "Add a receipt"}
                 </button>
@@ -439,7 +439,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
         {customer.status !== "loading" && (
           <section className="grid gap-3 rounded-card-sm border border-cream-faint p-5">
             {order.inAccount ? (
-              <p className="m-0 flex items-start gap-2 text-[14px] text-cream">
+              <p className="m-0 flex items-start gap-2 text-[15px] text-cream">
                 <ReceiptText aria-hidden size={18} className="mt-0.5 flex-none text-ember" />
                 <span>
                   Saved to your account.{" "}
@@ -454,7 +454,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
               <>
                 <div className="grid gap-1">
                   <b className="text-cream">Keep this order</b>
-                  <span className="text-[13px] text-cream-muted">Save it to {customer.email} to find it in My orders.</span>
+                  <span className="text-[14px] text-cream-muted">Save it to {customer.email} to find it in My orders.</span>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => void saveToAccount()} loading={saving} loadingLabel="Saving" block>
                   Save to my account
@@ -464,7 +464,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
               <>
                 <div className="grid gap-1">
                   <b className="text-cream">Keep this order</b>
-                  <span className="text-[13px] text-cream-muted">
+                  <span className="text-[14px] text-cream-muted">
                     Sign in to save it to My orders and see it on any device. No password, we email you a code.
                   </span>
                 </div>
@@ -491,7 +491,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
       {toPay && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-line bg-ink/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
           <div className="mx-auto grid max-w-[640px] gap-2">
-            <p className="m-0 text-center text-[13px] text-cream-muted">
+            <p className="m-0 text-center text-[14px] text-cream-muted">
               Pay <b className="text-cream">{formatRm(order.amountDue)}</b>, then:
             </p>
             <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -516,7 +516,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             alt="QR code to pay Bakar & Roast, full size"
             className="mx-auto w-full max-w-[420px] rounded-card-sm bg-cream object-contain p-3"
           />
-          <p className="m-0 text-[14px] text-cream-muted">
+          <p className="m-0 text-[15px] text-cream-muted">
             Paying on this phone? Save the QR, then choose it with &ldquo;scan from gallery&rdquo; in your banking app. Put{" "}
             <b className="text-cream">{order.reference}</b> as the reference.
           </p>
@@ -534,7 +534,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
         <Modal open={phoneQrOpen} onClose={() => setPhoneQrOpen(false)} eyebrow={`Order ${order.reference}`} title="Open on your phone">
           {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made in the browser */}
           <img src={pageQr} alt={`QR code that opens order ${order.reference} on your phone`} className="mx-auto w-full max-w-[280px] rounded-card-sm bg-cream p-2" />
-          <p className="m-0 text-[14px] text-cream-muted">Scan with your phone camera. This order opens there, and you can upload the receipt from your gallery.</p>
+          <p className="m-0 text-[15px] text-cream-muted">Scan with your phone camera. This order opens there, and you can upload the receipt from your gallery.</p>
         </Modal>
       )}
     </Container>

@@ -21,7 +21,7 @@ export const Pill = forwardRef<
       {...state}
       {...rest}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-[15px] font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-[16px] font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         selected
           ? "border-cream bg-cream font-semibold text-ink"
           : "border-cream-faint bg-transparent text-cream hover:border-cream",
@@ -44,7 +44,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold leading-none",
+        "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[14px] font-semibold leading-none",
         tone === "ink" ? "bg-ink text-cream" : "bg-cream text-ink",
         className,
       )}

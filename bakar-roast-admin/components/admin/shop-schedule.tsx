@@ -55,7 +55,7 @@ function Step({ n, title, lead, children }: { n: number; title: string; lead: st
       <div className="flex items-start gap-4">
         <span
           aria-hidden
-          className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ember text-[15px] font-extrabold text-ink"
+          className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ember text-[16px] font-extrabold text-ink"
         >
           {n}
         </span>
@@ -72,7 +72,7 @@ function Step({ n, title, lead, children }: { n: number; title: string; lead: st
 /** A plain-language line that restates what the controls above it will do. */
 function Summary({ children }: { children: ReactNode }) {
   return (
-    <p className="m-0 rounded-card-sm border border-ink-line px-4 py-3 text-[15px] text-cream">{children}</p>
+    <p className="m-0 rounded-card-sm border border-ink-line px-4 py-3 text-[16px] text-cream">{children}</p>
   );
 }
 
@@ -206,7 +206,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
             onChange={(t) => set("end", t)}
           />
           <div className="grid gap-2">
-            <span id="slot-length" className="text-[13px] font-semibold text-cream">
+            <span id="slot-length" className="text-[14px] font-semibold text-cream">
               Each slot lasts
             </span>
             <div role="radiogroup" aria-labelledby="slot-length" className="grid grid-cols-2 gap-1.5">
@@ -218,7 +218,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
                   aria-checked={v.slot === o.minutes}
                   onClick={() => set("slot", o.minutes)}
                   className={cn(
-                    "min-h-11 rounded-card-sm border px-2 text-[13px] font-semibold transition-colors",
+                    "min-h-11 rounded-card-sm border px-2 text-[14px] font-semibold transition-colors",
                     v.slot === o.minutes
                       ? "border-ember bg-ember text-ink"
                       : "border-cream-faint text-cream hover:border-cream",
@@ -231,7 +231,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
           </div>
         </div>
         <div className="grid gap-2">
-          <span className="text-[13px] font-semibold">
+          <span className="text-[14px] font-semibold">
             {slots.length === 0
               ? "No slot fits in these hours"
               : `Customers will choose from ${slots.length} ${slots.length === 1 ? "slot" : "slots"} (Malaysia time)`}

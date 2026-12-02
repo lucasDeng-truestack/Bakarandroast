@@ -319,7 +319,7 @@ function OrdersView({
               <span className="flex items-start justify-between gap-3">
                 <span className="grid min-w-0 gap-0.5">
                   <b className="text-base [overflow-wrap:anywhere]">{o.customerName}</b>
-                  <span className="text-[13px] text-cream-muted">
+                  <span className="text-[14px] text-cream-muted">
                     <span className="font-bold tracking-[0.04em]">{orderRef(o)}</span> · {formatOrderTime(o.createdAt)}
                   </span>
                 </span>
@@ -335,7 +335,7 @@ function OrdersView({
                   </span>
                 ))}
               </span>
-              <span className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-cream-muted">
+              <span className="flex flex-wrap gap-x-3 gap-y-1 text-[14px] text-cream-muted">
                 <span>{o.type === "DELIVERY" ? "Delivery" : "Pickup"}</span>
                 <span>{paymentChoiceLabel(o)}</span>
                 <span>

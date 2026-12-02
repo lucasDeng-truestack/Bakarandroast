@@ -37,7 +37,7 @@ function OrderCard({ order }: { order: ShopOrderMine }) {
           <b className="font-semibold tracking-[0.06em]">{order.reference}</b>
           <span
             className={cn(
-              "rounded-full px-3 py-1 text-[12px] font-semibold uppercase tracking-wide",
+              "rounded-full px-3 py-1 text-[13px] font-semibold uppercase tracking-wide",
               state.strong ? "bg-ember/15 text-ember" : "bg-ink-line text-cream-muted",
             )}
           >

@@ -484,7 +484,7 @@ function BatchCard({ b, phase, ...h }: Handlers & { b: OrderBatch; phase: Phase 
           <PhaseChip phase={phase} />
         </div>
         <p className="m-0 text-sm text-cream-muted">{phaseLine(b, phase)}</p>
-        <p className="m-0 text-[13px] text-cream-muted">
+        <p className="m-0 text-[14px] text-cream-muted">
           Food goes out <b className="text-cream">{formatShort(b.fulfillmentDate.slice(0, 10))}</b> · Up to{" "}
           <b className="tabular-nums text-cream">{b.maxItems}</b> items · <b className="tabular-nums text-cream">{orders}</b>{" "}
           order{orders === 1 ? "" : "s"}
@@ -503,7 +503,7 @@ function Preset({ children, onClick }: { children: ReactNode; onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className="min-h-9 rounded-full px-3 text-[13px] font-semibold text-cream shadow-[inset_0_0_0_1px_theme(colors.cream.faint)] hover:shadow-[inset_0_0_0_1px_theme(colors.cream.DEFAULT)]"
+      className="min-h-9 rounded-full px-3 text-[14px] font-semibold text-cream shadow-[inset_0_0_0_1px_theme(colors.cream.faint)] hover:shadow-[inset_0_0_0_1px_theme(colors.cream.DEFAULT)]"
     >
       {children}
     </button>
@@ -677,7 +677,7 @@ function BatchForm({
 
         {isNew && (
           <fieldset className="m-0 grid gap-2 border-0 p-0">
-            <legend className="mb-2 text-[13px] font-semibold text-cream">When I save</legend>
+            <legend className="mb-2 text-[14px] font-semibold text-cream">When I save</legend>
             {[
               { v: true, title: "Open for orders", text: "Customers can order once the time above arrives." },
               { v: false, title: "Save as a draft", text: "Hidden from customers until you open it." },
@@ -698,7 +698,7 @@ function BatchForm({
                 />
                 <span className="grid gap-0.5">
                   <b className="text-sm">{o.title}</b>
-                  <span className="text-[13px] text-cream-muted">{o.text}</span>
+                  <span className="text-[14px] text-cream-muted">{o.text}</span>
                 </span>
               </label>
             ))}

@@ -111,7 +111,7 @@ export function OverviewView({ ctx, orders, range }: { ctx: CanOrderResponse; or
           <RevenueChart buckets={revenueBuckets(sales, range, klToday())} totalCents={revenue} />
         </div>
         <Block title="Business snapshot">
-          <p className="m-0 text-[13px] text-cream-muted">Orders in {rangeLabel(range).toLowerCase()}.</p>
+          <p className="m-0 text-[14px] text-cream-muted">Orders in {rangeLabel(range).toLowerCase()}.</p>
           <dl className="m-0 grid gap-2">
             <Snapshot label="Unique customers" value={uniqueCustomers(sales)} />
             <Snapshot label="Total orders" value={sales.length} />
@@ -149,7 +149,7 @@ function RevenueChart({ buckets, totalCents }: { buckets: RevenueBucket[]; total
 
   return (
     <Block title="Revenue">
-      <p className="m-0 text-[13px] text-cream-muted">From item prices in each order. Fees are not included.</p>
+      <p className="m-0 text-[14px] text-cream-muted">From item prices in each order. Fees are not included.</p>
       {!buckets.length ? (
         <EmptyState title="No orders yet.">Nothing to chart in this range.</EmptyState>
       ) : (
@@ -157,7 +157,7 @@ function RevenueChart({ buckets, totalCents }: { buckets: RevenueBucket[]; total
           <p className="m-0">
             <b className="font-display text-[40px] font-extrabold leading-none tabular-nums [font-stretch:80%]">{formatRM(totalCents)}</b>
             {best && buckets.length > 1 && (
-              <span className="mt-1 block text-[13px] text-cream-muted">
+              <span className="mt-1 block text-[14px] text-cream-muted">
                 Best: {best.long}, {formatRM(best.cents)}
               </span>
             )}
@@ -250,13 +250,13 @@ function RecentActivity({ orders, range, limit = 6 }: { orders: Order[]; range: 
                     <b className="text-base [overflow-wrap:anywhere]">{o.orderItems[0]?.menu?.name ?? "Order"}</b>
                     <OrderStatusChip status={o.status} />
                   </span>
-                  <span className="text-[13px] text-cream-muted [overflow-wrap:anywhere]">
+                  <span className="text-[14px] text-cream-muted [overflow-wrap:anywhere]">
                     <span className="font-bold tracking-[0.04em]">{orderRef(o)}</span> · {o.customerName}
                   </span>
                 </span>
                 <span className="grid flex-none justify-items-end gap-1">
                   <b className="tabular-nums">{formatRM(orderLineCents(o))}</b>
-                  <span className="text-[13px] text-cream-muted">{formatRelativeShort(o.createdAt, now)}</span>
+                  <span className="text-[14px] text-cream-muted">{formatRelativeShort(o.createdAt, now)}</span>
                 </span>
               </Link>
             </li>
@@ -291,7 +291,7 @@ function TopItems({ orders, range }: { orders: Order[]; range: OrderDate }) {
               </span>
               <span className="grid min-w-0 gap-0.5">
                 <b className="truncate">{row.name}</b>
-                <span className="text-[13px] text-cream-muted">{row.qty} sold</span>
+                <span className="text-[14px] text-cream-muted">{row.qty} sold</span>
               </span>
             </li>
           ))}
@@ -313,7 +313,7 @@ function KitchenLoad({ ctx, label, pct }: { ctx: CanOrderResponse; label: string
             {ctx.current}
             <span className="text-[28px] text-cream-faint"> / {ctx.max}</span>
           </b>
-          <span className="text-[13px] text-cream-muted">{label ?? "Items in the open batch"}</span>
+          <span className="text-[14px] text-cream-muted">{label ?? "Items in the open batch"}</span>
         </div>
         {!ctx.canOrder && (
           <span className="type-admin-meta inline-flex h-7 items-center gap-1.5 rounded-full border border-cream-faint px-2.5 text-cream">
@@ -333,7 +333,7 @@ function KitchenLoad({ ctx, label, pct }: { ctx: CanOrderResponse; label: string
       >
         <div className={cn("h-full rounded-full", ctx.canOrder ? "bg-ember" : "bg-cream-faint")} style={{ width: `${Math.min(100, pct)}%` }} />
       </div>
-      <p className="m-0 text-[13px] text-cream-muted">
+      <p className="m-0 text-[14px] text-cream-muted">
         Item totals for the published batch against its limit.{" "}
         <Link href="/admin/bun-theory/batches" className="font-semibold text-cream underline">
           Batches

@@ -29,7 +29,7 @@ export function Tile({
       >
         {value}
       </b>
-      <small className="text-[13px] text-cream-muted">{sub}</small>
+      <small className="text-[14px] text-cream-muted">{sub}</small>
     </>
   );
   const cls = cn(

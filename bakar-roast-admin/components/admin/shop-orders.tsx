@@ -57,14 +57,14 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <b className="font-semibold text-cream">{order.reference}</b>
-          <span className="text-[12px] uppercase tracking-wide text-cream-faint">
+          <span className="text-[13px] uppercase tracking-wide text-cream-faint">
             {STATUS_LABEL[order.status]}
           </span>
         </div>
         <span className="text-cream">{formatRm(order.total)}</span>
       </div>
 
-      <div className="grid gap-1 text-[14px] text-cream-muted">
+      <div className="grid gap-1 text-[15px] text-cream-muted">
         <span className="text-cream">
           {order.customerName} · {order.customerPhone}
         </span>
@@ -80,13 +80,13 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
       </div>
 
       {order.status === "AWAITING_PAYMENT" && order.customerPaidAt && (
-        <p className="m-0 text-[13px] font-semibold text-ember">
+        <p className="m-0 text-[14px] font-semibold text-ember">
           Customer says they have paid ({new Date(order.customerPaidAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}). Check your bank, then confirm below.
         </p>
       )}
 
       {order.receipts.length > 0 && (
-        <div className="flex flex-wrap gap-2 text-[13px]">
+        <div className="flex flex-wrap gap-2 text-[14px]">
           <span className="text-cream-faint">Receipts:</span>
           {order.receipts.map((r, i) => (
             <a key={r.id} href={r.fileUrl} target="_blank" rel="noreferrer" className="text-cream hover:text-ember">

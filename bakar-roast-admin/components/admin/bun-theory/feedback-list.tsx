@@ -65,7 +65,7 @@ function OrderCell({ row }: { row: AppFeedback }) {
       <Link href={orderHref(row.orderId)} className="inline-flex min-h-11 items-center font-bold tracking-[0.04em] text-cream underline lg:min-h-0">
         {feedbackRef(row)}
       </Link>
-      {row.order?.customerName && <span className="text-[13px] text-cream-muted [overflow-wrap:anywhere]">{row.order.customerName}</span>}
+      {row.order?.customerName && <span className="text-[14px] text-cream-muted [overflow-wrap:anywhere]">{row.order.customerName}</span>}
     </span>
   );
 }

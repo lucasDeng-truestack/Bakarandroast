@@ -47,7 +47,7 @@ export function AccountMenu({ className }: { className?: string }) {
       <div className={className}>
         <Link
           href="/account"
-          className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-full border border-cream-faint pl-4 pr-5 text-[15px] font-semibold leading-none text-cream no-underline transition-colors hover:border-cream hover:bg-cream/5"
+          className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-full border border-cream-faint pl-4 pr-5 text-[16px] font-semibold leading-none text-cream no-underline transition-colors hover:border-cream hover:bg-cream/5"
         >
           <UserRound aria-hidden size={18} strokeWidth={1.75} className="flex-none" />
           Sign in
@@ -66,9 +66,9 @@ export function AccountMenu({ className }: { className?: string }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Account: ${label}`}
-        className="inline-flex h-12 max-w-[200px] items-center gap-2 rounded-full border border-cream-faint py-1.5 pl-1.5 pr-3 text-[15px] font-semibold text-cream transition-colors hover:border-cream"
+        className="inline-flex h-12 max-w-[200px] items-center gap-2 rounded-full border border-cream-faint py-1.5 pl-1.5 pr-3 text-[16px] font-semibold text-cream transition-colors hover:border-cream"
       >
-        <span aria-hidden className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ember text-[15px] font-bold uppercase text-ink">
+        <span aria-hidden className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ember text-[16px] font-bold uppercase text-ink">
           {label.charAt(0)}
         </span>
         <span className="truncate">{label}</span>
@@ -79,7 +79,7 @@ export function AccountMenu({ className }: { className?: string }) {
           role="menu"
           className="absolute right-0 top-[calc(100%+8px)] z-50 grid w-64 gap-1 rounded-card-sm border border-ink-line bg-ink-raised p-2 shadow-xl"
         >
-          <p className="m-0 truncate px-3 pb-2 pt-1.5 text-[13px] text-cream-muted">{customer.email}</p>
+          <p className="m-0 truncate px-3 pb-2 pt-1.5 text-[14px] text-cream-muted">{customer.email}</p>
           <Link
             role="menuitem"
             href="/account"
@@ -126,7 +126,7 @@ export function AccountMenuRows({ onNavigate }: { onNavigate: () => void }) {
   }
   return (
     <div className="grid gap-2">
-      <p className="m-0 truncate text-[13px] text-cream-muted">Signed in as {customer.email}</p>
+      <p className="m-0 truncate text-[14px] text-cream-muted">Signed in as {customer.email}</p>
       <Link href="/account" onClick={onNavigate} className={row}>
         <ReceiptText aria-hidden size={18} strokeWidth={1.75} />
         My orders

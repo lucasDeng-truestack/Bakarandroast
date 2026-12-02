@@ -165,7 +165,7 @@ export function LineExtras({ oi, className }: { oi: OrderItem; className?: strin
   const remarks = oi.remarks?.trim();
   if (!lines.length && !remarks) return null;
   return (
-    <div className={cn("grid gap-0.5 text-[13px] leading-snug text-cream-muted", className)}>
+    <div className={cn("grid gap-0.5 text-[14px] leading-snug text-cream-muted", className)}>
       {lines.map((line, i) => (
         <p key={i} className="m-0">
           <span aria-hidden className="text-cream-faint">

@@ -107,7 +107,7 @@ export function WhenPicker({
               i > 0 && "border-t border-ink-line sm:border-l sm:border-t-0",
             )}
           >
-            <span className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-cream-faint">
+            <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-cream-faint">
               <span
                 aria-hidden
                 className={cn("h-2 w-2 rounded-full", t.done ? "bg-ember" : "border border-cream-faint")}
@@ -194,7 +194,7 @@ export function WhenPicker({
                   aria-checked={slot === s}
                   onClick={() => onSlot(s)}
                   className={cn(
-                    "min-h-12 rounded-card-sm border px-3 text-[15px] font-semibold transition-colors",
+                    "min-h-12 rounded-card-sm border px-3 text-[16px] font-semibold transition-colors",
                     slot === s
                       ? "border-ember bg-ember text-ink"
                       : "border-cream-faint text-cream hover:border-cream",

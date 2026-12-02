@@ -73,7 +73,7 @@ export function PackageCard(props: PackageCardProps) {
       </h3>
       {(pkg.tagline || pkg.description) && <p className="m-0">{pkg.tagline || pkg.description}</p>}
       {pkg.includes.length > 0 && (
-        <ul className="m-0 list-none border-t border-ink p-0 pt-4 text-[15px] sm:columns-2 sm:gap-6">
+        <ul className="m-0 list-none border-t border-ink p-0 pt-4 text-[16px] sm:columns-2 sm:gap-6">
           {pkg.includes.map((item, i) => (
             <motion.li
               key={item}
@@ -112,7 +112,7 @@ export function PackageCard(props: PackageCardProps) {
           </span>
         )}
       </div>
-      <p className="m-0 text-[13px]">{priceLabel(pkg) ?? packagesCopy.quote}</p>
+      <p className="m-0 text-[14px]">{priceLabel(pkg) ?? packagesCopy.quote}</p>
     </div>
   );
 

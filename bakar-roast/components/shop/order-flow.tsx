@@ -88,7 +88,7 @@ function MethodChoice({
           <Icon aria-hidden size={24} strokeWidth={1.5} className="text-ember" />
           <span className="grid gap-1">
             <span className="text-lg font-semibold text-cream">{label}</span>
-            <span className="text-[13px] text-cream-muted">{sub}</span>
+            <span className="text-[14px] text-cream-muted">{sub}</span>
           </span>
         </button>
       ))}
@@ -508,9 +508,9 @@ export function OrderFlow({
       )}
     >
       <h2 className="m-0 text-lg font-semibold text-cream">Your order</h2>
-      <p className="m-0 flex flex-wrap items-center gap-x-3 border-b border-ink-line pb-3 text-[15px] text-cream-muted">
+      <p className="m-0 flex flex-wrap items-center gap-x-3 border-b border-ink-line pb-3 text-[16px] text-cream-muted">
         <span>{methodLine}</span>
-        <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[15px]")}>
+        <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[16px]")}>
           {methodChosen ? "Change" : "Choose"}
         </button>
       </p>
@@ -581,9 +581,9 @@ export function OrderFlow({
                 <div className="grid gap-2">
                   <h2 className="display-sm m-0 text-cream">The menu</h2>
                   {/* On a phone the order panel is hidden, so the method shows here. */}
-                  <p className="m-0 flex flex-wrap items-center gap-x-3 text-[15px] text-cream-muted lg:hidden">
+                  <p className="m-0 flex flex-wrap items-center gap-x-3 text-[16px] text-cream-muted lg:hidden">
                     <span>{methodLine}</span>
-                    <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[15px]")}>
+                    <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[16px]")}>
                       {methodChosen ? "Change" : "Choose"}
                     </button>
                   </p>
@@ -630,10 +630,10 @@ export function OrderFlow({
                             <b className="text-lg font-semibold text-cream">{p.name}</b>
                             <span className="text-ember">{formatRm(p.price)}</span>
                           </div>
-                          <span className="text-[13px] text-cream-muted">{p.tagline}</span>
+                          <span className="text-[14px] text-cream-muted">{p.tagline}</span>
                         </div>
                         <div className="flex items-center justify-between gap-3 px-2">
-                          <button type="button" onClick={() => setDetailKey(p.key)} className={cn(linkButton, "text-[15px]")}>
+                          <button type="button" onClick={() => setDetailKey(p.key)} className={cn(linkButton, "text-[16px]")}>
                             View details
                           </button>
                           <Quantity name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
@@ -655,7 +655,7 @@ export function OrderFlow({
                       setSubmitError(null);
                       setView("menu");
                     }}
-                    className="inline-flex min-h-11 w-fit items-center gap-2 text-[15px] font-semibold text-cream-muted hover:text-cream"
+                    className="inline-flex min-h-11 w-fit items-center gap-2 text-[16px] font-semibold text-cream-muted hover:text-cream"
                   >
                     <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
                     Back to the menu
@@ -684,16 +684,16 @@ export function OrderFlow({
                 <section className="grid gap-4 border-t border-ink-line pt-8">
                   <h3 className="m-0 text-lg font-semibold text-cream">Your details</h3>
                   {customer.status === "signed-in" ? (
-                    <p className="m-0 text-[15px] text-cream-muted [overflow-wrap:anywhere]">
+                    <p className="m-0 text-[16px] text-cream-muted [overflow-wrap:anywhere]">
                       {accountCopy.checkout.signedIn(customer.email)}{" "}
-                      <Link href="/account" className={cn(linkButton, "text-[15px]")}>
+                      <Link href="/account" className={cn(linkButton, "text-[16px]")}>
                         {accountCopy.checkout.seeAll}
                       </Link>
                     </p>
                   ) : customer.status === "guest" ? (
-                    <p className="m-0 text-[15px] text-cream-muted">
+                    <p className="m-0 text-[16px] text-cream-muted">
                       {accountCopy.checkout.guestAsk}{" "}
-                      <Link href="/account?next=/order" className={cn(linkButton, "text-[15px]")}>
+                      <Link href="/account?next=/order" className={cn(linkButton, "text-[16px]")}>
                         {accountCopy.checkout.guestLink}
                       </Link>
                     </p>
@@ -735,7 +735,7 @@ export function OrderFlow({
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
                   />
-                  <p className="-mt-2 m-0 text-[13px] text-cream-muted">
+                  <p className="-mt-2 m-0 text-[14px] text-cream-muted">
                     Saves your name, phone, email and address in this browser, so your next order is quicker. Switch
                     it off on a shared device.
                   </p>
@@ -765,7 +765,7 @@ export function OrderFlow({
                       </button>
                     ))}
                   </div>
-                  <p className="m-0 text-[13px] text-cream-muted">
+                  <p className="m-0 text-[14px] text-cream-muted">
                     Payment is the next step: bank transfer or QR, then upload your receipt. Your order is
                     placed once you have paid.
                   </p>
@@ -789,7 +789,7 @@ export function OrderFlow({
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-line bg-ink/95 backdrop-blur lg:hidden">
           <Container className="flex items-center justify-between gap-4 py-3.5">
             <div className="grid">
-              <span className="text-[12px] uppercase tracking-wide text-cream-faint">
+              <span className="text-[13px] uppercase tracking-wide text-cream-faint">
                 {view === "checkout"
                   ? `Pay now · total ${formatRm(total)}`
                   : `${cartCount} ${cartCount === 1 ? "package" : "packages"}`}
@@ -810,7 +810,7 @@ export function OrderFlow({
         {methodStage === "method" ? (
           <>
             <MethodChoice value={methodChosen ? type : null} onChoose={pickMethod} />
-            <p className="m-0 text-[13px] text-cream-muted">
+            <p className="m-0 text-[14px] text-cream-muted">
               You can change this any time before you place the order.
             </p>
           </>
@@ -880,7 +880,7 @@ export function OrderFlow({
                 value={deliveryNotes}
                 onChange={(e) => setDeliveryNotes(e.target.value)}
               />
-              <p className="m-0 text-[13px] text-cream-muted">
+              <p className="m-0 text-[14px] text-cream-muted">
                 Delivery is charged separately. After you order, we WhatsApp you the delivery fee.
                 It is not part of the total shown here.
               </p>
@@ -903,9 +903,24 @@ export function OrderFlow({
         eyebrow={detail?.tagline}
         title={detail?.name ?? ""}
         wide
+        footer={
+          detail && (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span className="text-lg font-semibold text-ember">{formatRm(detail.price)}</span>
+              <div className="flex items-center gap-4">
+                <Quantity name={detail.name} qty={qtyOf(detail.key)} onChange={(n) => setQty(detail.key, n)} />
+                <Button variant="ghost" size="sm" onClick={() => setDetailKey(null)}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          )
+        }
       >
         {detail && (
           <>
+            {/* Photos are capped to part of the screen height, so the details and the Add button
+                are never pushed out of sight on a short or zoomed screen. */}
             {detail.images.length > 1 ? (
               <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1">
                 {detail.images.map((src, i) => (
@@ -915,7 +930,7 @@ export function OrderFlow({
                     alt={`${detail.name}, photo ${i + 1}`}
                     radius="sm"
                     sizes="(min-width: 640px) 560px, 85vw"
-                    className="aspect-[4/3] min-h-0 w-[85%] shrink-0 snap-center"
+                    className="aspect-[4/3] max-h-[36dvh] min-h-0 w-[85%] shrink-0 snap-center"
                   />
                 ))}
               </div>
@@ -926,10 +941,12 @@ export function OrderFlow({
                 note={`Photo: ${detail.name}`}
                 radius="sm"
                 sizes="(min-width: 640px) 660px, 100vw"
-                className="aspect-[16/9] min-h-0"
+                className="aspect-[16/9] max-h-[36dvh] min-h-0"
               />
             )}
-            <p className="m-0 text-cream-muted">{detail.description}</p>
+            {detail.description && (
+              <p className="m-0 whitespace-pre-line text-cream-muted">{detail.description.trim()}</p>
+            )}
             {detail.includes.length > 0 && (
               <div className="grid gap-2">
                 <h3 className="type-eyebrow m-0 text-cream-faint">What is inside</h3>
@@ -943,15 +960,6 @@ export function OrderFlow({
                 </ul>
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ink-line pt-5">
-              <span className="text-lg font-semibold text-ember">{formatRm(detail.price)}</span>
-              <div className="flex items-center gap-4">
-                <Quantity name={detail.name} qty={qtyOf(detail.key)} onChange={(n) => setQty(detail.key, n)} />
-                <Button variant="ghost" size="sm" onClick={() => setDetailKey(null)}>
-                  Done
-                </Button>
-              </div>
-            </div>
           </>
         )}
       </Modal>

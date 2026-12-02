@@ -59,7 +59,7 @@ export function PhotoSlot({
         />
       ) : (
         note && (
-          <span className="max-w-[32ch] rounded-lg bg-ink/80 px-2.5 py-1.5 text-[13px] leading-[1.3] text-cream">
+          <span className="max-w-[32ch] rounded-lg bg-ink/80 px-2.5 py-1.5 text-[14px] leading-[1.3] text-cream">
             {note}
           </span>
         )
