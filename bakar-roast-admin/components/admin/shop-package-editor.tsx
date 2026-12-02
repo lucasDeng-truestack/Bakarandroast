@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
 import { Banner, EmptyState, ErrorMark, Skeleton } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { Field, TextareaField } from "@/components/ui/field";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { Toggle } from "@/components/ui/toggle";
 import { useAdmin, useAdminTopBar } from "@/components/admin/admin-context";
 import { ADMIN_TITLE, AdminActionBar, describeError, LoadError } from "@/components/admin/admin-page";
@@ -80,7 +81,8 @@ function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } 
   if (cents === null) errors.price = "Enter the price in ringgit, like 88 or 88.50.";
   else if (cents <= 0) errors.price = "The price must be more than RM 0.";
   else if (cents > 99999999) errors.price = "That price is too high.";
-  const includes = includeLines(d.includes);
+  // An add-on is a single item: it has no "what's included" list.
+  const includes = d.kind === "ADDON" ? [] : includeLines(d.includes);
   if (includes.length > MAX_INCLUDES) errors.includes = `List up to ${MAX_INCLUDES} items.`;
   else if (includes.some((l) => l.length > MAX_INCLUDE_LENGTH)) errors.includes = `Keep each line under ${MAX_INCLUDE_LENGTH} characters.`;
   if (Object.keys(errors).length > 0 || cents === null) return { errors, input: null };
@@ -152,6 +154,33 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
 }
 
 /** The two kinds of menu item, as a pair of buttons. */
+const CATERER_HINT: Record<string, string> = {
+  "Bakar & Roast": "Our own kitchen",
+  "Pasta & Salads by Brunch Club": "Partner kitchen",
+  "Cakes by Quinnery": "Partner bakery",
+};
+const CATERER_TONE = ["bg-[rgb(200_80_30)]", "bg-[rgb(40_110_70)]", "bg-[rgb(190_90_130)]"];
+
+/** A round initials mark for a kitchen, coloured by its place in the list. */
+function CatererBadge({ name }: { name: string }) {
+  const i = Math.max(0, (SHOP_CATERERS as readonly string[]).indexOf(name));
+  // "Cakes by Quinnery" -> the kitchen's own name, "Quinnery".
+  const initials = (name.split(/\s+by\s+/i).pop() ?? name)
+    .split(/[\s&]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  return (
+    <span
+      aria-hidden
+      className={cn("grid size-8 flex-none place-items-center rounded-full text-[13px] font-bold text-white", CATERER_TONE[i % CATERER_TONE.length])}
+    >
+      {initials}
+    </span>
+  );
+}
+
 function KindSwitch({ value, onChange }: { value: ShopItemKind; onChange: (k: ShopItemKind) => void }) {
   const options = [
     { k: "PACKAGE" as const, label: "Package", sub: "A full spread, shown as a large card with a photo.", Icon: Package },
@@ -322,20 +351,14 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
         <div className="grid min-w-0 content-start gap-4">
           <Block title="What is it?">
             <KindSwitch value={d.kind} onChange={(kind) => set({ kind })} />
-            <SelectField
-              size="sm"
+            <SelectMenu
               label="Cooked by"
               help="The order page groups the menu by who cooks it."
               value={d.caterer}
-              onChange={(e) => set({ caterer: e.target.value })}
-              className="max-w-[360px]"
-            >
-              {SHOP_CATERERS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </SelectField>
+              onChange={(caterer) => set({ caterer })}
+              options={SHOP_CATERERS.map((c) => ({ value: c, label: c, hint: CATERER_HINT[c], badge: <CatererBadge name={c} /> }))}
+              className="max-w-[420px]"
+            />
           </Block>
 
           <Block title="Details">
@@ -386,6 +409,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
             />
           </Block>
 
+          {d.kind !== "ADDON" && (
           <Block title="What's included">
             <TextareaField
               id="pkg-includes"
@@ -400,6 +424,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
               onChange={(e) => set({ includes: e.target.value })}
             />
           </Block>
+          )}
         </div>
 
         <div className="grid min-w-0 content-start gap-4">
