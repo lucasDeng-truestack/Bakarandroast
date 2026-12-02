@@ -172,10 +172,6 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   >
                     <Download aria-hidden size={15} /> Save the QR
                   </a>
-                  <div className="grid w-full max-w-[420px]">
-                    <CopyRow label="Amount" value={formatRm(order.amountDue)} />
-                    <CopyRow label="Reference" value={order.reference} />
-                  </div>
                 </div>
               )}
 
