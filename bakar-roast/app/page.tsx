@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Marquee } from "@/components/ui/marquee";
 import { Hero } from "@/components/sections/hero";
 import { IntroLead } from "@/components/sections/intro-lead";
-import { Snowfall } from "@/components/festive";
+import { PineTrees, SleighFlyover, Snowfall } from "@/components/festive";
 import { festiveYear, isFestive } from "@/lib/season";
 
 // The Christmas look follows the calendar, so the page is rebuilt at least hourly.
@@ -27,7 +27,13 @@ export default function HomePage() {
     <>
       <div className="relative">
         <Hero copy={copy} centered action={<Button href={bookCta.href}>{bookCta.label}</Button>} />
-        {festive && <Snowfall className="z-10" />}
+        {festive && (
+          <>
+            <PineTrees />
+            <SleighFlyover />
+            <Snowfall className="z-10" />
+          </>
+        )}
       </div>
 
       <Marquee className="mt-[72px]" />

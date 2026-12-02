@@ -310,6 +310,68 @@ html.lenis body {
   }
 }
 
+/* Santa's sleigh (components/festive.tsx): crosses the hero left to right, climbing, in the first
+   half of each loop, then stays off screen until the next pass. */
+.sleigh-fly {
+  position: absolute;
+  left: 0;
+  top: clamp(84px, 13vh, 150px);
+  width: clamp(230px, 34vw, 520px);
+  height: auto;
+  overflow: visible;
+  opacity: 0.92;
+  animation: sleigh-fly 24s linear infinite;
+  will-change: transform;
+}
+@keyframes sleigh-fly {
+  0% {
+    transform: translate3d(-110%, 70px, 0) rotate(-7deg);
+  }
+  55% {
+    transform: translate3d(100vw, -60px, 0) rotate(-7deg);
+  }
+  100% {
+    transform: translate3d(100vw, -60px, 0) rotate(-7deg);
+  }
+}
+.sleigh-bob {
+  animation: sleigh-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes sleigh-bob {
+  from {
+    transform: translateY(-2.5px);
+  }
+  to {
+    transform: translateY(2.5px);
+  }
+}
+/* Baubles, the star and the red nose glint. */
+.festive-twinkle {
+  animation: festive-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes festive-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Parked in the top right corner, still. */
+  .sleigh-fly {
+    animation: none;
+    left: auto;
+    right: 4vw;
+    transform: rotate(-7deg);
+  }
+  .sleigh-bob,
+  .festive-twinkle {
+    animation: none;
+  }
+}
+
 /* Hide the native disclosure marker on Accordion summaries. */
 summary::-webkit-details-marker {
   display: none;
