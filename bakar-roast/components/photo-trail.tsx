@@ -9,10 +9,14 @@ const GAP = 90; // px of pointer travel between drops
 const CAP = 8; // tiles alive at once
 const W = 120;
 const H = 150;
+// Small 4:5 crops of our own dishes (public/images/food).
+const PHOTOS = ["chicken", "wings", "lamb", "corn", "stuffing", "moutabal", "muhammara"].map(
+  (n) => `/images/food/trail-${n}.webp`,
+);
 
 /**
  * Hover photo trail (motion.md): moving the mouse across the wrapped section drops small tilted
- * gradient photo tiles along the path that fade and fall, then are removed. Behind the content,
+ * food photo tiles along the path that fade and fall, then are removed. Behind the content,
  * pointer-events-none, so clicks and text selection pass through. Fine pointers only, off under
  * reduced motion (checked per move, after mount). One section per page at most.
  */
@@ -27,6 +31,13 @@ export function PhotoTrail({ children, className }: { children: ReactNode; class
     const live = new Set<{ stop: () => void }>();
     let last: { x: number; y: number } | null = null;
     let n = 0;
+    // Fetch the photos the first time the mouse comes in, so tiles never drop empty for long.
+    let warmed = false;
+    const warm = () => {
+      if (warmed || !finePointerMotion()) return;
+      warmed = true;
+      PHOTOS.forEach((src) => (new Image().src = src));
+    };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || live.size >= CAP || !finePointerMotion()) return;
@@ -42,6 +53,10 @@ export function PhotoTrail({ children, className }: { children: ReactNode; class
         width: `${W}px`,
         height: `${H}px`,
         opacity: "0",
+        backgroundImage: `url(${PHOTOS[n % PHOTOS.length]})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        boxShadow: "0 10px 28px rgb(0 0 0 / 0.28)",
       });
       tiles.appendChild(tile);
       const run = animate(
@@ -62,9 +77,11 @@ export function PhotoTrail({ children, className }: { children: ReactNode; class
 
     box.addEventListener("pointermove", onMove, { passive: true });
     box.addEventListener("pointerleave", onLeave);
+    box.addEventListener("pointerenter", warm, { passive: true });
     return () => {
       box.removeEventListener("pointermove", onMove);
       box.removeEventListener("pointerleave", onLeave);
+      box.removeEventListener("pointerenter", warm);
       live.forEach((run) => run.stop());
       live.clear();
       tiles.replaceChildren();

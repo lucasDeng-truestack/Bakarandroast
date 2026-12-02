@@ -78,8 +78,9 @@ export const footerColumns: {
   },
 ];
 
-// Inline "pill photo" inside a scrubbed lead paragraph. `note` says what the real photo shows.
-export type LeadPart = string | { photo: string };
+// Inline "pill photo" inside a scrubbed lead paragraph. `photo` says what the photo shows; `src`
+// is the picture (a wide crop, about 8:3). Without `src` the pill is a gradient.
+export type LeadPart = string | { photo: string; src?: string };
 
 // Hero lines: three short lines, the accent word wrapped in *stars*.
 export type HeroCopy = {
@@ -103,9 +104,9 @@ export const cateringIntro: { eyebrow: string; lead: LeadPart[] } = {
   eyebrow: "Who are we",
   lead: [
     "We are John and Grace. We cook over wood",
-    { photo: "Photo: embers under a whole chicken." },
+    { photo: "Photo: a whole herb-roasted chicken.", src: "/images/food/pill-chicken.webp" },
     "the slow way. Apple-wood smoke, live coals, whole birds turned by hand",
-    { photo: "Photo: hands turning a bird on the spit." },
+    { photo: "Photo: charcoal-smoked lamb shoulder.", src: "/images/food/pill-lamb.webp" },
     "until the skin snaps and the smoke runs deep. Real smoke, bold flavours, every plate.",
   ],
 };

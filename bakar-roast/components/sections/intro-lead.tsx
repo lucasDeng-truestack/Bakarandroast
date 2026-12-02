@@ -59,10 +59,15 @@ export function IntroLead({ id, eyebrow, lead }: { id?: string; eyebrow: string;
                   ),
                 )
               ) : (
-                // Decorative: a gradient pill until the real photo lands. Spaces either side.
+                // Decorative: the photo when there is one, else a gradient pill. Spaces either side.
                 <span key={i}>
                   {" "}
-                  <span aria-hidden data-on="false" className="lead-pill photo-gradient" />{" "}
+                  <span
+                    aria-hidden
+                    data-on="false"
+                    className={part.src ? "lead-pill bg-cover bg-center" : "lead-pill photo-gradient"}
+                    style={part.src ? { backgroundImage: `url(${part.src})` } : undefined}
+                  />{" "}
                 </span>
               ),
             )}

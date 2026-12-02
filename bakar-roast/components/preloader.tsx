@@ -7,7 +7,7 @@ import { Logo } from "@/components/ui/logo";
 
 /**
  * First-visit intro (motion.md "Preloader"): the wordmark and a counter running 00 to 100 over
- * 2.6s while four gradient photo panels wipe in one after another; the last scales up to fill
+ * 2.6s while four food photo panels wipe in one after another; the last scales up to fill
  * the screen, then the loader wipes upward.
  *
  * Whether it plays is decided before first paint by the inline script below, which sets
@@ -22,14 +22,18 @@ const SEEN_KEY = "br-preloader-seen";
 // Pages where it never plays: the admin, and the calm booking, status and account pages.
 const SKIP = "^/(admin|order)(/|$)";
 
-const SCRIPT = `(function(){try{var d=document.documentElement;if(new RegExp(${JSON.stringify(SKIP)}).test(location.pathname)||matchMedia("(prefers-reduced-motion: reduce)").matches||sessionStorage.getItem(${JSON.stringify(SEEN_KEY)})==="1")return;d.setAttribute("data-preload","cover");window.__brPreload=setTimeout(function(){d.removeAttribute("data-preload")},8000)}catch(e){}})()`;
-
 const PANELS = [
-  { tilt: -4, look: "photo-gradient" },
-  { tilt: 3, look: "cta-gradient" },
-  { tilt: -2, look: "photo-gradient" },
-  { tilt: 0, look: "cta-gradient" },
+  { tilt: -4, look: "photo-gradient", src: "/images/food/load-chicken.webp" },
+  { tilt: 3, look: "cta-gradient", src: "/images/food/load-wings.webp" },
+  { tilt: -2, look: "photo-gradient", src: "/images/food/load-corn.webp" },
+  // The last one grows to fill the screen, so its file is the largest.
+  { tilt: 0, look: "cta-gradient", src: "/images/food/load-lamb.webp" },
 ];
+
+// When the loader plays, the script also asks for its photos at once, so the first panel has its
+// photo when it wipes in. Pages that skip the loader never download them.
+const SCRIPT = `(function(){try{var d=document.documentElement;if(new RegExp(${JSON.stringify(SKIP)}).test(location.pathname)||matchMedia("(prefers-reduced-motion: reduce)").matches||sessionStorage.getItem(${JSON.stringify(SEEN_KEY)})==="1")return;d.setAttribute("data-preload","cover");${JSON.stringify(PANELS.map((p) => p.src))}.forEach(function(s){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=s;document.head.appendChild(l)});window.__brPreload=setTimeout(function(){d.removeAttribute("data-preload")},8000)}catch(e){}})()`;
+
 const CLOSED = "inset(100% 0% 0% 0%)";
 const OPEN = "inset(0% 0% 0% 0%)";
 
@@ -107,9 +111,13 @@ export function Preloader() {
           {PANELS.map((p, i) => (
             <div
               key={i}
-              className={`${p.look} absolute inset-0 rounded-card-md`}
+              className={`${p.look} absolute inset-0 overflow-hidden rounded-card-md`}
               style={{ clipPath: CLOSED, transform: `rotate(${p.tilt}deg)` }}
-            />
+            >
+              {/* A background, not an <img>: nothing is fetched while the loader is hidden. The
+                  gradient shows through until the photo arrives. */}
+              <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${p.src})` }} />
+            </div>
           ))}
         </div>
         <div ref={type} className="absolute inset-0">
