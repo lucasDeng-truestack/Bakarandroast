@@ -76,14 +76,14 @@ const includeLines = (text: string) =>
 function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } {
   const errors: Errors = {};
   const name = d.name.trim();
-  if (!name) errors.name = d.kind === "ADDON" ? "Give the add-on a name." : "Give the package a name.";
+  if (!name) errors.name = d.kind === "ADDON" ? "Give the item a name." : "Give the package a name.";
   if (!d.caterer.trim()) errors.caterer = "Enter who cooks it.";
   else if (d.caterer.trim().length > 80) errors.caterer = "Keep the kitchen name under 80 characters.";
   const cents = moneyCents(d.price);
   if (cents === null) errors.price = "Enter the price in ringgit, like 88 or 88.50.";
   else if (cents <= 0) errors.price = "The price must be more than RM 0.";
   else if (cents > 99999999) errors.price = "That price is too high.";
-  // An add-on is a single item: it has no "what's included" list.
+  // A single item has no "what's included" list.
   const includes = d.kind === "ADDON" ? [] : includeLines(d.includes);
   if (includes.length > MAX_INCLUDES) errors.includes = `List up to ${MAX_INCLUDES} items.`;
   else if (includes.some((l) => l.length > MAX_INCLUDE_LENGTH)) errors.includes = `Keep each line under ${MAX_INCLUDE_LENGTH} characters.`;
@@ -120,7 +120,7 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
   const q = useAdminQuery((t) => shopAdminListPackages(t), []);
   const pkg = id ? q.data?.find((p) => p.id === id) : undefined;
   const missing = !!id && q.data !== undefined && !pkg;
-  useAdminTopBar({ title: id ? (pkg?.name ?? "Package") : "New package", back: PACKAGE_LIST });
+  useAdminTopBar({ title: id ? (pkg?.name ?? "Menu item") : "New menu item", back: PACKAGE_LIST });
 
   if (q.data === undefined) {
     return q.error ? (
@@ -138,9 +138,9 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
   if (missing) {
     return (
       <div className="grid animate-fade-in gap-5">
-        <h1 className={cn(ADMIN_TITLE, "max-lg:sr-only")}>Package</h1>
+        <h1 className={cn(ADMIN_TITLE, "max-lg:sr-only")}>Menu item</h1>
         <EmptyState
-          title="We could not find that package."
+          title="We could not find that item."
           action={
             <Button size="sm" variant="cream" href={PACKAGE_LIST}>
               Back to the menu
@@ -184,8 +184,8 @@ function CatererBadge({ name }: { name: string }) {
 
 function KindSwitch({ value, onChange }: { value: ShopItemKind; onChange: (k: ShopItemKind) => void }) {
   const options = [
-    { k: "PACKAGE" as const, label: "Package", sub: "A full spread, shown as a large card with a photo.", Icon: Package },
-    { k: "ADDON" as const, label: "Add-on", sub: "A side, dip or cake, ordered on its own or with a package.", Icon: Plus },
+    { k: "PACKAGE" as const, label: "Package", sub: "A set spread, with a list of what is included.", Icon: Package },
+    { k: "ADDON" as const, label: "Single item", sub: "One dish, side or cake. Customers can order it on its own or with a package.", Icon: Plus },
   ];
   return (
     <div role="radiogroup" aria-label="What is this?" className="grid gap-2 sm:grid-cols-2">
@@ -221,7 +221,7 @@ const NEW_KITCHEN = "__new__";
 function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: string; count: number }[] }) {
   const { run } = useAdmin();
   const { upload, uploading } = useUpload();
-  // "Add an add-on" on the list opens /new?kind=ADDON.
+  // "Single item" in the Add menu opens /new?kind=ADDON.
   // "Add an item" on a kitchen's tab opens /new?kind=ADDON&kitchen=<name>; "Add a kitchen" uses kitchen=new.
   const params = useSearchParams();
   const startKind: ShopItemKind = params?.get("kind") === "ADDON" ? "ADDON" : "PACKAGE";
@@ -241,7 +241,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
   const [deleteError, setDeleteError] = useState<{ title: string; help?: string } | null>(null);
   const dirty = comparable(d) !== comparable(base);
   const { leaveTo, setLeaveTo, leave } = useLeaveGuard(dirty);
-  const name = pkg?.name ?? "this new package";
+  const name = pkg?.name ?? "this new item";
   // Typing a kitchen that is not on the menu yet.
   const [newKitchen, setNewKitchen] = useState(startKitchen === "new");
 
@@ -297,7 +297,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
       setSaving(false);
       if (isSessionGone(err)) return;
       if (err instanceof ApiError && err.status === 404) {
-        setNotice({ title: "This package was deleted somewhere else.", help: "Go back to the list to see the latest." });
+        setNotice({ title: "This item was deleted somewhere else.", help: "Go back to the list to see the latest." });
       } else setNotice(describeError(err));
     }
   };
@@ -332,7 +332,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
         }}
         className={cn(bar && "h-[52px] flex-[2] px-3")}
       >
-        {d.kind === "ADDON" ? "Save add-on" : "Save package"}
+        {d.kind === "ADDON" ? "Save item" : "Save package"}
       </Button>
       <Button size="sm" variant="ghost" onClick={discard} disabled={saving} className={cn(bar && "h-[52px] flex-1 px-3")}>
         Discard changes
@@ -349,9 +349,9 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
         className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold text-cream-muted no-underline hover:text-cream max-lg:hidden"
       >
         <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
-        All packages
+        Back to the menu
       </Link>
-      <h1 className={cn(ADMIN_TITLE, "max-lg:sr-only [overflow-wrap:anywhere]")}>{pkg ? `Edit ${pkg.name}` : "New package"}</h1>
+      <h1 className={cn(ADMIN_TITLE, "max-lg:sr-only [overflow-wrap:anywhere]")}>{pkg ? `Edit ${pkg.name}` : "New menu item"}</h1>
 
       {notice && (
         <Banner tone="error" title={notice.title}>
@@ -494,7 +494,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
                     <div className="relative">
                       <MenuPhoto
                         url={url}
-                        alt={`Photo ${i + 1} of ${d.name.trim() || "this package"}`}
+                        alt={`Photo ${i + 1} of ${d.name.trim() || "this item"}`}
                         sizes="(min-width: 1024px) 340px, 100vw"
                         className="aspect-[4/3] rounded-card-sm"
                       />
@@ -527,8 +527,8 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
             ) : (
               <p id="pkg-photo-help" className="type-small m-0 text-cream-muted">
                 {full
-                  ? `That is the most photos a package can have (${MAX_PHOTOS}). Remove one to add another.`
-                  : `JPG, PNG or WebP up to 5 MB, up to ${MAX_PHOTOS} photos. The first is the cover. Saves with the package.`}
+                  ? `That is the most photos an item can have (${MAX_PHOTOS}). Remove one to add another.`
+                  : `JPG, PNG or WebP up to 5 MB, up to ${MAX_PHOTOS} photos. The first is the cover. Saves with the item.`}
               </p>
             )}
           </Block>
@@ -541,7 +541,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
               checked={d.active}
               onChange={(e) => set({ active: e.target.checked })}
             />
-            <p className="type-small m-0 text-cream-muted">Hidden packages stay here but customers cannot see or order them.</p>
+            <p className="type-small m-0 text-cream-muted">Hidden items stay here but customers cannot see or order them.</p>
           </Block>
         </div>
       </div>
@@ -557,7 +557,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
             }}
             className="inline-flex min-h-11 items-center font-semibold text-cream-muted underline hover:text-cream"
           >
-            Delete this package
+            Delete this item
           </button>
         )}
       </div>
@@ -578,8 +578,8 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Delete this package?"
-        confirmLabel="Delete package"
+        title="Delete this item?"
+        confirmLabel="Delete item"
         cancelLabel="Keep it"
         confirmLoading={deleting}
         confirmLoadingLabel="Deleting"
