@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { getShopOrder, type ShopOrderPage } from "@/lib/shop-api";
 import { waLink } from "@/lib/content";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/headline";
 import { EmptyState } from "@/components/ui/banner";
 import { OrderStatus } from "@/components/shop/order-status";
+import { thanksPath } from "@/lib/shop";
 
 export const metadata: Metadata = {
   title: "Your order | Bakar & Roast",
@@ -74,6 +76,10 @@ export default async function OrderTokenPage({
       </Band>
     );
   }
+
+  // Once the customer has said they paid (or it is paid, or cancelled), the link opens the
+  // thank-you page, so a refresh or the My orders link never shows the pay screen again.
+  if (order.customerPaidAt || order.status !== "AWAITING_PAYMENT") redirect(thanksPath(token));
 
   return (
     <Band className="!pt-[clamp(120px,15vw,200px)]">

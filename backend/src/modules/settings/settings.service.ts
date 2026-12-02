@@ -265,6 +265,7 @@ export class SettingsService {
     shopBankAccountName?: string;
     shopBankAccountNumber?: string;
     shopPaymentQrUrl?: string;
+    shopPickupAddress?: string;
   }) {
     const data: Prisma.SystemSettingsUpdateInput &
       Prisma.SystemSettingsCreateInput = {};
@@ -277,6 +278,7 @@ export class SettingsService {
     if (dto.shopBankAccountName != null) data.cateringBankAccountName = text(dto.shopBankAccountName);
     if (dto.shopBankAccountNumber != null) data.cateringBankAccountNumber = text(dto.shopBankAccountNumber);
     if (dto.shopPaymentQrUrl != null) data.cateringPaymentQrUrl = text(dto.shopPaymentQrUrl);
+    if (dto.shopPickupAddress != null) data.shopPickupAddress = text(dto.shopPickupAddress);
     if (dto.shopEarliestDate != null) data.shopEarliestDate = dto.shopEarliestDate;
     if (dto.shopOrdersOpenDate !== undefined) {
       const v = (dto.shopOrdersOpenDate ?? '').trim();

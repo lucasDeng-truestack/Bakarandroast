@@ -53,13 +53,22 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
       : order.pickupArea ?? "Pickup";
 
   return (
-    <div className="grid gap-3 rounded-card-sm border border-cream-faint p-5">
+    <div
+      className={cn(
+        "grid gap-3 rounded-card-sm border p-5",
+        order.status === "AWAITING_PAYMENT" && order.customerPaidAt ? "border-ember" : "border-cream-faint",
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <b className="font-semibold text-cream">{order.reference}</b>
-          <span className="text-[13px] uppercase tracking-wide text-cream-faint">
-            {STATUS_LABEL[order.status]}
-          </span>
+          {order.status === "AWAITING_PAYMENT" && order.customerPaidAt ? (
+            <span className="rounded-full bg-ember px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ink">
+              Payment made · confirm
+            </span>
+          ) : (
+            <span className="text-[13px] uppercase tracking-wide text-cream-faint">{STATUS_LABEL[order.status]}</span>
+          )}
         </div>
         <span className="text-cream">{formatRm(order.total)}</span>
       </div>
@@ -73,7 +82,14 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
           {slotLabel(order.timeSlot)}
         </span>
         <span>{address}</span>
-        <span>{order.items.map((i) => `${i.quantity}× ${i.packageName}`).join(", ")}</span>
+        <ul className="m-0 grid list-none gap-0.5 p-0">
+          {order.items.map((i) => (
+            <li key={i.packageKey}>
+              {i.quantity}× {i.packageName}
+              {i.caterer && i.caterer !== "Bakar & Roast" && <span className="text-cream-faint"> · {i.caterer}</span>}
+            </li>
+          ))}
+        </ul>
         <span>
           Pay now: {formatRm(order.amountDue)} ({order.paymentChoice === "FULL" ? "full" : "half"})
         </span>
@@ -145,7 +161,11 @@ export function ShopOrdersScreen() {
   );
 
   return (
-    <AdminPage title="Orders" eyebrow="Bakar & Roast" lead="Confirm a payment once you have received it.">
+    <AdminPage
+      title="Orders"
+      eyebrow="Bakar & Roast"
+      lead="When a customer taps Payment made, their order shows here first. Check your bank, then confirm the payment."
+    >
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button
@@ -173,7 +193,10 @@ export function ShopOrdersScreen() {
         <EmptyState title="No orders here yet">New orders land here as customers place them.</EmptyState>
       ) : (
         <div className="grid gap-3">
-          {data.map((o) => (
+          {/* Orders the customer says are paid come first: they are the ones to check. */}
+          {[...data]
+            .sort((a, b) => Number(!!b.customerPaidAt && b.status === "AWAITING_PAYMENT") - Number(!!a.customerPaidAt && a.status === "AWAITING_PAYMENT"))
+            .map((o) => (
             <OrderCard key={o.id} order={o} onChanged={reload} />
           ))}
         </div>

@@ -5,13 +5,16 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   ValidateIf,
   IsString,
   Matches,
   MaxLength,
 } from 'class-validator';
-import { SHOP_PACKAGE_MAX_IMAGES, SHOP_PACKAGE_MAX_INCLUDES } from '../shop.config';
+import { SHOP_CATERERS, SHOP_PACKAGE_MAX_IMAGES, SHOP_PACKAGE_MAX_INCLUDES } from '../shop.config';
+
+const KINDS = ['PACKAGE', 'ADDON'] as const;
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 /** Trim every line and drop the empty ones. Non-strings are left for the validators to reject. */
@@ -45,7 +48,7 @@ export class CreateShopPackageDto {
   @ValidateIf(given)
   @Transform(trim)
   @IsString()
-  @MaxLength(600)
+  @MaxLength(1500)
   description?: string;
 
   @ValidateIf(given)
@@ -73,6 +76,14 @@ export class CreateShopPackageDto {
   @ValidateIf(given)
   @IsBoolean()
   active?: boolean;
+
+  @ValidateIf(given)
+  @IsIn(KINDS, { message: 'Choose package or add-on.' })
+  kind?: (typeof KINDS)[number];
+
+  @ValidateIf(given)
+  @IsIn(SHOP_CATERERS as unknown as string[], { message: 'Choose who cooks it.' })
+  caterer?: string;
 }
 
 /** Owner edits a package. Omitted fields stay as they are. */
@@ -93,7 +104,7 @@ export class UpdateShopPackageDto {
   @ValidateIf(given)
   @Transform(trim)
   @IsString()
-  @MaxLength(600)
+  @MaxLength(1500)
   description?: string;
 
   @ValidateIf(given)
@@ -122,6 +133,14 @@ export class UpdateShopPackageDto {
   @ValidateIf(given)
   @IsBoolean()
   active?: boolean;
+
+  @ValidateIf(given)
+  @IsIn(KINDS, { message: 'Choose package or add-on.' })
+  kind?: (typeof KINDS)[number];
+
+  @ValidateIf(given)
+  @IsIn(SHOP_CATERERS as unknown as string[], { message: 'Choose who cooks it.' })
+  caterer?: string;
 }
 
 /** Every package id, in the order the menu should show them. */

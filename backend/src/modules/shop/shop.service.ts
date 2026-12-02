@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { nameCustomerFromOrder } from '../../common/customer-name';
 import { addDays, fromDateOnly, klToday, toDateOnly } from '../catering/catering.dates';
 import {
+  SHOP_CATERERS,
   SHOP_MAX_RECEIPTS,
   SHOP_PACKAGES_MAX,
   SHOP_PICKUP_AREA,
@@ -195,7 +196,10 @@ export class ShopService {
         includes: p.includes,
         images: p.images,
         price: p.price.toFixed(2),
+        kind: p.kind,
+        caterer: p.caterer,
       })),
+      caterers: [...SHOP_CATERERS],
       pickupArea: SHOP_PICKUP_AREA,
       minDate,
       maxDate,
@@ -308,7 +312,7 @@ export class ShopService {
       const pkg = byId.get(key)!;
       const unitPrice = pkg.price;
       subtotal = subtotal.add(unitPrice.mul(quantity));
-      return { packageKey: key, packageName: pkg.name, unitPrice, quantity };
+      return { packageKey: key, packageName: pkg.name, caterer: pkg.caterer, unitPrice, quantity };
     });
 
     // No delivery fee line for now (arranged over WhatsApp), so total equals subtotal.
@@ -389,12 +393,19 @@ export class ShopService {
   }
 
   async getPublicOrder(accessToken: string): Promise<ShopOrderPage> {
-    const [order, payment] = await Promise.all([this.findByToken(accessToken), this.payment()]);
-    return { ...toShopOrderPublic(order), payment };
+    const [order, settings] = await Promise.all([this.findByToken(accessToken), this.paymentSettings()]);
+    // The full pickup address is shared once the customer says they have paid (or it is paid).
+    const showAddress =
+      order.type === 'PICKUP' && (order.customerPaidAt != null || order.status === 'DEPOSIT_PAID' || order.status === 'PAID');
+    return {
+      ...toShopOrderPublic(order),
+      payment: settings.payment,
+      pickupAddress: showAddress ? settings.pickupAddress : null,
+    };
   }
 
-  /** Where customers pay: the bank details and QR the owner saved in the admin. */
-  private async payment(): Promise<ShopPaymentDetails> {
+  /** Where customers pay (the bank details and QR the owner saved) and the pickup address. */
+  private async paymentSettings(): Promise<{ payment: ShopPaymentDetails; pickupAddress: string | null }> {
     const row = await this.prisma.systemSettings.findFirst({
       orderBy: { id: 'asc' },
       select: {
@@ -402,13 +413,17 @@ export class ShopService {
         cateringBankAccountName: true,
         cateringBankAccountNumber: true,
         cateringPaymentQrUrl: true,
+        shopPickupAddress: true,
       },
     });
     return {
-      bankName: row?.cateringBankName ?? null,
-      accountName: row?.cateringBankAccountName ?? null,
-      accountNumber: row?.cateringBankAccountNumber ?? null,
-      qrUrl: row?.cateringPaymentQrUrl ?? null,
+      payment: {
+        bankName: row?.cateringBankName ?? null,
+        accountName: row?.cateringBankAccountName ?? null,
+        accountNumber: row?.cateringBankAccountNumber ?? null,
+        qrUrl: row?.cateringPaymentQrUrl ?? null,
+      },
+      pickupAddress: row?.shopPickupAddress?.trim() || null,
     };
   }
 
@@ -717,7 +732,7 @@ export class ShopService {
         timeSlot: o.timeSlot,
         total: o.total.toFixed(2),
         summary: o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', '),
-        receiptUploaded: o._count.receipts > 0,
+        receiptUploaded: o._count.receipts > 0 || o.customerPaidAt != null,
         createdAt: o.createdAt.toISOString(),
       })),
     };
@@ -755,6 +770,8 @@ export class ShopService {
         images: dto.images ?? [],
         price,
         active: dto.active ?? true,
+        kind: dto.kind ?? 'PACKAGE',
+        caterer: dto.caterer ?? SHOP_CATERERS[0],
         sortOrder: (last?.sortOrder ?? -1) + 1,
       },
     });
@@ -770,6 +787,8 @@ export class ShopService {
     if (dto.images !== undefined) data.images = dto.images;
     if (dto.price !== undefined) data.price = packagePrice(dto.price);
     if (dto.active !== undefined) data.active = dto.active;
+    if (dto.kind !== undefined) data.kind = dto.kind;
+    if (dto.caterer !== undefined) data.caterer = dto.caterer;
     try {
       return toPackageAdmin(await this.prisma.shopPackage.update({ where: { id }, data }));
     } catch (err) {
@@ -846,6 +865,8 @@ function toPackageAdmin(row: {
   price: Prisma.Decimal;
   active: boolean;
   sortOrder: number;
+  kind: ShopPackageAdmin['kind'];
+  caterer: string;
   updatedAt: Date;
 }): ShopPackageAdmin {
   return {
@@ -858,6 +879,8 @@ function toPackageAdmin(row: {
     price: row.price.toFixed(2),
     active: row.active,
     sortOrder: row.sortOrder,
+    kind: row.kind,
+    caterer: row.caterer,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

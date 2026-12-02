@@ -90,14 +90,20 @@ export function ShopPackagesScreen() {
   return (
     <AdminPage
       eyebrow="Bakar & Roast"
-      title="Packages"
-      lead="What customers can order on the order page. Set the name, price, what is included and the photos."
+      title="Packages & add-ons"
+      lead="Everything customers can order on the order page: packages, and add-ons they can order on their own. Each one says who cooks it."
       actions={
         <>
           <Button size="sm" variant="ghost" onClick={() => void q.reload()} loading={q.loading && list !== undefined} loadingLabel="Refreshing">
             <span className="inline-flex items-center gap-2">
               <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
               Refresh
+            </span>
+          </Button>
+          <Button size="sm" variant="ghost" href={`${PACKAGE_LIST}/new?kind=ADDON`}>
+            <span className="inline-flex items-center gap-2">
+              <Plus aria-hidden size={16} strokeWidth={1.75} />
+              Add an add-on
             </span>
           </Button>
           <Button size="sm" href={`${PACKAGE_LIST}/new`}>
@@ -157,12 +163,21 @@ export function ShopPackagesScreen() {
                         <MenuPhoto url={pkg.images[0]} alt="" sizes="72px" className="h-[54px] rounded-[10px]" />
                       </div>
                       <div className="grid min-w-0 gap-0.5">
-                        <b className="[overflow-wrap:anywhere]">{pkg.name}</b>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <b className="[overflow-wrap:anywhere]">{pkg.name}</b>
+                          {pkg.kind === "ADDON" && (
+                            <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-ember">
+                              Add-on
+                            </span>
+                          )}
+                        </span>
                         <span className="text-sm">
                           <b className="tabular-nums">{formatRM(moneyCents(pkg.price) ?? 0)}</b>
                           {pkg.tagline ? <span className="text-cream-muted"> · {pkg.tagline}</span> : null}
                         </span>
                         <span className="text-[14px] text-cream-muted">
+                          {pkg.caterer}
+                          {" · "}
                           {pkg.images.length === 0 ? "No photo yet" : pkg.images.length === 1 ? "1 photo" : `${pkg.images.length} photos`}
                           {" · "}
                           {pkg.includes.length === 1 ? "1 item included" : `${pkg.includes.length} items included`}

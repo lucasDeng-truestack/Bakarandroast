@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, Package, Plus, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import {
   shopAdminCreatePackage,
   shopAdminDeletePackage,
   shopAdminListPackages,
   shopAdminUpdatePackage,
+  SHOP_CATERERS,
+  type ShopItemKind,
   type ShopPackageAdmin,
   type ShopPackageInput,
 } from "@/lib/shop-api";
@@ -19,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { Banner, EmptyState, ErrorMark, Skeleton } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, TextareaField } from "@/components/ui/field";
+import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { Toggle } from "@/components/ui/toggle";
 import { useAdmin, useAdminTopBar } from "@/components/admin/admin-context";
 import { ADMIN_TITLE, AdminActionBar, describeError, LoadError } from "@/components/admin/admin-page";
@@ -44,11 +47,13 @@ type Draft = {
   includes: string;
   images: string[];
   active: boolean;
+  kind: ShopItemKind;
+  caterer: string;
 };
 
 type Errors = { name?: string; price?: string; includes?: string };
 
-const toDraft = (p?: ShopPackageAdmin): Draft => ({
+const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE"): Draft => ({
   name: p?.name ?? "",
   price: p ? p.price.replace(/\.00$/, "") : "",
   tagline: p?.tagline ?? "",
@@ -56,6 +61,8 @@ const toDraft = (p?: ShopPackageAdmin): Draft => ({
   includes: p?.includes.join("\n") ?? "",
   images: p?.images ?? [],
   active: p?.active ?? true,
+  kind: p?.kind ?? kind,
+  caterer: p?.caterer ?? SHOP_CATERERS[0],
 });
 
 const includeLines = (text: string) =>
@@ -68,7 +75,7 @@ const includeLines = (text: string) =>
 function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } {
   const errors: Errors = {};
   const name = d.name.trim();
-  if (!name) errors.name = "Give the package a name.";
+  if (!name) errors.name = d.kind === "ADDON" ? "Give the add-on a name." : "Give the package a name.";
   const cents = moneyCents(d.price);
   if (cents === null) errors.price = "Enter the price in ringgit, like 88 or 88.50.";
   else if (cents <= 0) errors.price = "The price must be more than RM 0.";
@@ -87,6 +94,8 @@ function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } 
       includes,
       images: d.images,
       active: d.active,
+      kind: d.kind,
+      caterer: d.caterer,
     },
   };
 }
@@ -142,6 +151,37 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
   return <Editor key={pkg?.id ?? "new"} pkg={pkg} />;
 }
 
+/** The two kinds of menu item, as a pair of buttons. */
+function KindSwitch({ value, onChange }: { value: ShopItemKind; onChange: (k: ShopItemKind) => void }) {
+  const options = [
+    { k: "PACKAGE" as const, label: "Package", sub: "A full spread, shown as a large card with a photo.", Icon: Package },
+    { k: "ADDON" as const, label: "Add-on", sub: "A side, dip or cake, ordered on its own or with a package.", Icon: Plus },
+  ];
+  return (
+    <div role="radiogroup" aria-label="What is this?" className="grid gap-2 sm:grid-cols-2">
+      {options.map(({ k, label, sub, Icon }) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={value === k}
+          onClick={() => onChange(k)}
+          className={cn(
+            "grid gap-1 rounded-card-sm border px-4 py-3 text-left transition-colors",
+            value === k ? "border-ember bg-ember/10" : "border-cream-faint hover:border-cream",
+          )}
+        >
+          <span className="flex items-center gap-2 font-semibold text-cream">
+            <Icon aria-hidden size={16} className="text-ember" />
+            {label}
+          </span>
+          <span className="type-small text-cream-muted">{sub}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Create or edit one package. Explicit Save: validate, show field errors, then send. Photos
  * upload as they are picked and are saved with the package; the first one is the cover.
@@ -149,7 +189,9 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
 function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
   const { run } = useAdmin();
   const { upload, uploading } = useUpload();
-  const [base, setBase] = useState(() => toDraft(pkg));
+  // "Add an add-on" on the list opens /new?kind=ADDON.
+  const startKind: ShopItemKind = useSearchParams()?.get("kind") === "ADDON" ? "ADDON" : "PACKAGE";
+  const [base, setBase] = useState(() => toDraft(pkg, startKind));
   const [d, setD] = useState(base);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<{ title: string; help?: string } | null>(null);
@@ -277,12 +319,30 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid min-w-0 content-start gap-4">
+          <Block title="What is it?">
+            <KindSwitch value={d.kind} onChange={(kind) => set({ kind })} />
+            <SelectField
+              size="sm"
+              label="Cooked by"
+              help="The order page groups the menu by who cooks it."
+              value={d.caterer}
+              onChange={(e) => set({ caterer: e.target.value })}
+              className="max-w-[360px]"
+            >
+              {SHOP_CATERERS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </SelectField>
+          </Block>
+
           <Block title="Details">
             <Field
               id="pkg-name"
               size="sm"
               label="Name"
-              placeholder="Family Feast"
+              placeholder={d.kind === "ADDON" ? "Chestnut Stuffing" : "Family Feast"}
               autoComplete="off"
               maxLength={60}
               value={d.name}
@@ -305,7 +365,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
               size="sm"
               label="Short line"
               optional
-              placeholder="For the family"
+              placeholder={d.kind === "ADDON" ? "500 g" : "For the family"}
               autoComplete="off"
               maxLength={80}
               help="Shown under the name on the order page."
@@ -316,9 +376,10 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
               size="sm"
               label="Description"
               optional
-              placeholder="What this package is and who it suits"
-              rows={3}
-              maxLength={600}
+              placeholder="What this is and who it suits"
+              help="Line breaks show on the order page as you type them."
+              rows={5}
+              maxLength={1500}
               value={d.description}
               onChange={(e) => set({ description: e.target.value })}
             />

@@ -139,9 +139,22 @@ export function lastOrderToken(): string | null {
   return safeGet(LAST_ORDER_KEY);
 }
 
+/** The order is paid for (or the customer says so): stop offering "continue your order". */
+export function forgetLastOrder(accessToken: string) {
+  if (safeGet(LAST_ORDER_KEY) === accessToken) safeRemove(LAST_ORDER_KEY);
+}
+
 export function orderPath(accessToken: string): string {
   return `/order/${encodeURIComponent(accessToken)}`;
 }
+
+/** The thank-you page an order lands on once the customer says they have paid. */
+export function thanksPath(accessToken: string): string {
+  return `/thank-you/${encodeURIComponent(accessToken)}`;
+}
+
+/** An item counted for "2 items" in the order bar. */
+export const itemWord = (n: number) => (n === 1 ? "item" : "items");
 
 /** Packages keyed for quick lookup by the cart. */
 export const packageMap = (packages: ShopPackagePublic[]) =>

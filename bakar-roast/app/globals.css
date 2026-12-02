@@ -283,9 +283,11 @@ html.lenis body {
   position: absolute;
   top: -12px;
   border-radius: 9999px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(var(--ink-line) / 0.9);
-  opacity: 0.85;
+  background: radial-gradient(circle at 35% 35%, #fff 0 45%, rgb(226 236 244) 100%);
+  box-shadow:
+    0 0 0 1.5px rgb(150 168 184 / 0.75),
+    0 2px 6px rgb(60 50 40 / 0.18);
+  opacity: 0.95;
   animation-name: snowfall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;

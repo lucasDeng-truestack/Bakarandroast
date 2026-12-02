@@ -87,4 +87,10 @@ export class UpdateShopSettingsDto {
   @MaxLength(2048)
   @Matches(/^(https?:\/\/|\/(?!\/))\S+$/, { message: 'The QR image link is not valid.' })
   shopPaymentQrUrl?: string;
+
+  /** Full pickup address, shown to pickup customers once they have paid. Empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  shopPickupAddress?: string;
 }

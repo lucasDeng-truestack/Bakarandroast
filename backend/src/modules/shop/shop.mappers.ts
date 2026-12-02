@@ -54,6 +54,7 @@ export function toShopOrderPublic(o: ShopOrderRow): ShopOrderPublic {
     items: [...(o.items ?? [])].map((i) => ({
       packageKey: i.packageKey,
       packageName: i.packageName,
+      caterer: i.caterer,
       unitPrice: money(i.unitPrice),
       quantity: i.quantity,
     })),

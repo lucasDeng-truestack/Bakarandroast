@@ -7,6 +7,8 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3101";
 export type ShopFulfilmentType = "PICKUP" | "DELIVERY";
 export type ShopPaymentChoice = "DEPOSIT" | "FULL";
 export type ShopOrderStatus = "AWAITING_PAYMENT" | "DEPOSIT_PAID" | "PAID" | "CANCELLED";
+/** A package (the main spread) or an add-on ordered on its own. */
+export type ShopItemKind = "PACKAGE" | "ADDON";
 
 export interface ShopPackagePublic {
   key: string;
@@ -18,10 +20,15 @@ export interface ShopPackagePublic {
   images: string[];
   /** Decimal string, e.g. "88.00". */
   price: string;
+  kind: ShopItemKind;
+  /** Who cooks it, one of the config's `caterers`. */
+  caterer: string;
 }
 
 export interface ShopConfigPublic {
   packages: ShopPackagePublic[];
+  /** Every caterer, in menu order. */
+  caterers: string[];
   pickupArea: string;
   /** Inclusive YYYY-MM-DD bounds for the fulfilment date. */
   minDate: string;
@@ -51,6 +58,8 @@ export interface ShopAvailability {
 export interface ShopOrderItemView {
   packageKey: string;
   packageName: string;
+  /** Who cooks it. Null on older orders. */
+  caterer: string | null;
   unitPrice: string;
   quantity: number;
 }
@@ -146,8 +155,11 @@ export interface ShopPaymentDetails {
   qrUrl: string | null;
 }
 
-/** The saved order page: the order plus where to pay. */
-export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails };
+/**
+ * The saved order page: the order plus where to pay. `pickupAddress` is the full pickup address,
+ * set for a pickup order once the customer has said they paid; null before that.
+ */
+export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails; pickupAddress: string | null };
 
 /** The business WhatsApp number the owner saved in the admin. */
 export interface ShopContact {
@@ -271,6 +283,8 @@ export interface ShopSettingsInput {
   shopBankAccountName?: string;
   shopBankAccountNumber?: string;
   shopPaymentQrUrl?: string;
+  /** Full pickup address. Empty string clears it. */
+  shopPickupAddress?: string;
 }
 
 /** The contact and payment details as saved, from GET /settings/admin. */
@@ -281,6 +295,7 @@ export interface ShopContactSettings {
   cateringBankAccountName: string | null;
   cateringBankAccountNumber: string | null;
   cateringPaymentQrUrl: string | null;
+  shopPickupAddress: string | null;
 }
 
 export const shopAdminGetContactSettings = (token: string) =>
@@ -355,6 +370,8 @@ export interface ShopPackageAdmin {
   /** False hides it from the menu. */
   active: boolean;
   sortOrder: number;
+  kind: ShopItemKind;
+  caterer: string;
   updatedAt: string;
 }
 
@@ -366,7 +383,12 @@ export interface ShopPackageInput {
   images: string[];
   price: string;
   active: boolean;
+  kind: ShopItemKind;
+  caterer: string;
 }
+
+/** Who can cook a menu item, in menu order. Mirrors SHOP_CATERERS on the server. */
+export const SHOP_CATERERS = ["Bakar & Roast", "Pasta & Salads by Brunch Club", "Cakes by Quinnery"] as const;
 
 export const shopAdminListPackages = (token: string) =>
   api<ShopPackageAdmin[]>("/shop/admin/packages", { token });

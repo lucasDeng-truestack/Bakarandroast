@@ -16,6 +16,8 @@ import Link from "next/link";
 import { accountCopy } from "@/lib/content";
 import { useCustomer } from "@/components/account/use-customer";
 import { OrderSteps } from "@/components/shop/order-steps";
+import { TreeMark } from "@/components/festive";
+import { isFestive } from "@/lib/season";
 import { WhenPicker } from "@/components/shop/when-picker";
 import { cn } from "@/lib/utils";
 import { MY_STATES } from "@/lib/booking";
@@ -38,6 +40,7 @@ import {
   forgetCustomer,
   formatDateLabel,
   formatRm,
+  itemWord,
   lineTotal,
   loadDraft,
   loadSavedCustomer,
@@ -54,9 +57,9 @@ const filled = <T extends Record<string, string>>(o: T) =>
 
 
 /**
- * The page is a menu first, like a takeaway site: delivery or pickup is asked up front in a modal
- * (with the address, for delivery), then the customer browses the packages freely with their
- * order beside them, and goes to checkout when ready. Two views, no numbered steps.
+ * The page is a menu first, like a takeaway site: the customer browses packages and add-ons (grouped
+ * by who cooks them) with their order beside them, then goes to checkout for the date, their
+ * details and, last before payment, delivery or pickup. Two views, no numbered steps.
  */
 type View = "menu" | "checkout";
 
@@ -64,22 +67,35 @@ type View = "menu" | "checkout";
 function MethodChoice({
   value,
   onChoose,
+  pickupArea,
 }: {
   value: ShopFulfilmentType | null;
   onChoose: (t: ShopFulfilmentType) => void;
+  pickupArea: string;
 }) {
   const options = [
-    { t: "DELIVERY" as const, label: "Delivery", sub: "Sent to your address. We confirm the delivery fee on WhatsApp.", Icon: Truck },
-    { t: "PICKUP" as const, label: "Pickup", sub: "We WhatsApp you the pickup location once your order is confirmed.", Icon: Store },
+    {
+      t: "DELIVERY" as const,
+      label: "Delivery",
+      sub: "We deliver to your door. We will confirm the delivery fee with you on WhatsApp.",
+      Icon: Truck,
+    },
+    {
+      t: "PICKUP" as const,
+      label: "Pickup",
+      sub: `Collect it from us in ${pickupArea}. You will see the full address once you have paid.`,
+      Icon: Store,
+    },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="Delivery or pickup" className="grid gap-3 sm:grid-cols-2">
       {options.map(({ t, label, sub, Icon }) => (
         <button
           key={t}
           type="button"
+          role="radio"
           onClick={() => onChoose(t)}
-          aria-pressed={value === t}
+          aria-checked={value === t}
           className={cn(
             "grid gap-3 rounded-card-sm border px-5 py-5 text-left transition-colors",
             value === t ? "border-ember bg-ember/10" : "border-cream-faint hover:border-cream",
@@ -88,7 +104,7 @@ function MethodChoice({
           <Icon aria-hidden size={24} strokeWidth={1.5} className="text-ember" />
           <span className="grid gap-1">
             <span className="text-lg font-semibold text-cream">{label}</span>
-            <span className="text-[14px] text-cream-muted">{sub}</span>
+            <span className="text-[15px] text-cream-muted">{sub}</span>
           </span>
         </button>
       ))}
@@ -160,12 +176,8 @@ export function OrderFlow({
 
   const [view, setView] = useState<View>("menu");
   const [type, setType] = useState<ShopFulfilmentType>("DELIVERY");
-  // Delivery or pickup is asked first, in a modal. The menu can still be browsed without it.
+  // Delivery or pickup is the last question at checkout, just before payment.
   const [methodChosen, setMethodChosen] = useState(false);
-  const [methodOpen, setMethodOpen] = useState(false);
-  const [methodStage, setMethodStage] = useState<"method" | "address">("method");
-  // Checkout was pressed before the method was settled: carry on once it is.
-  const checkoutAfterMethod = useRef(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [addr, setAddr] = useState({ line1: "", line2: "", city: "", state: "Selangor", postcode: "" });
   const [deliveryNotes, setDeliveryNotes] = useState("");
@@ -247,12 +259,8 @@ export function OrderFlow({
       if (draftContact) setContact((c) => ({ ...c, ...draftContact }));
       if (d.paymentChoice) setPaymentChoice(d.paymentChoice);
     }
-    if (d?.methodChosen) {
-      setMethodChosen(true);
-      if (d.step === "checkout" && kept && kept.length > 0) setView("checkout");
-    } else {
-      setMethodOpen(true);
-    }
+    if (d?.methodChosen) setMethodChosen(true);
+    if (d?.step === "checkout" && kept && kept.length > 0) setView("checkout");
     setHydrated(true);
     // Runs once on mount; slotsByDate is from the initial availability.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,38 +303,24 @@ export function OrderFlow({
     return e;
   }
 
-  function openMethod(stage: "method" | "address" = "method") {
-    setMethodStage(stage);
-    setMethodOpen(true);
-  }
-
-  function closeMethod() {
-    checkoutAfterMethod.current = false;
-    setMethodOpen(false);
-  }
-
-  /** Delivery or pickup is settled (and the address, for delivery). */
-  function commitMethod(t: ShopFulfilmentType) {
+  /** Delivery or pickup picked at checkout. Pickup needs no address, so its errors go too. */
+  function pickMethod(t: ShopFulfilmentType) {
     setType(t);
     setMethodChosen(true);
-    setMethodOpen(false);
-    setErrors(({ line1: _1, city: _2, state: _3, postcode: _4, ...rest }) => rest);
-    if (checkoutAfterMethod.current && cart.length > 0) setView("checkout");
-    checkoutAfterMethod.current = false;
-  }
-
-  function pickMethod(t: ShopFulfilmentType) {
-    if (t === "PICKUP") commitMethod("PICKUP");
-    else setMethodStage("address");
-  }
-
-  function saveAddress() {
-    const e = addressErrors();
     setErrors((prev) => {
-      const { line1: _1, city: _2, state: _3, postcode: _4, ...rest } = prev;
-      return { ...rest, ...e };
+      const { method: _m, ...rest } = prev;
+      if (t === "DELIVERY") return rest;
+      const { line1: _1, city: _2, state: _3, postcode: _4, ...noAddress } = rest;
+      return noAddress;
     });
-    if (Object.keys(e).length === 0) commitMethod("DELIVERY");
+  }
+
+  /** Bring a checkout section into view, to point at something that needs fixing. */
+  function scrollToId(id: string) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (lenis) lenis.scrollTo(el, { offset: -120, force: true });
+    else el.scrollIntoView({ block: "start" });
   }
 
   // Picking a date resets a time that day does not offer and flags a day we are not serving,
@@ -360,8 +354,9 @@ export function OrderFlow({
 
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
-    if (cart.length === 0) e.cart = "Add at least one package.";
-    if (type === "DELIVERY") Object.assign(e, addressErrors());
+    if (cart.length === 0) e.cart = "Add at least one item.";
+    if (!methodChosen) e.method = "Choose delivery or pickup.";
+    else if (type === "DELIVERY") Object.assign(e, addressErrors());
     // iOS Safari ignores the date input min/max, so range-check here too.
     const daySlots = date ? slotsFor(date) : [];
     if (!date) e.date = "Pick a date.";
@@ -377,26 +372,12 @@ export function OrderFlow({
     return e;
   }
 
-  /** From the menu to checkout. Needs something in the order and a settled delivery or pickup. */
+  /** From the menu to checkout. Needs something in the order. */
   function goCheckout() {
     setSubmitError(null);
     if (cart.length === 0) {
-      setErrors({ cart: "Add at least one package first." });
+      setErrors({ cart: "Add at least one item first." });
       return;
-    }
-    if (!methodChosen) {
-      checkoutAfterMethod.current = true;
-      openMethod("method");
-      return;
-    }
-    if (type === "DELIVERY") {
-      const e = addressErrors();
-      if (Object.keys(e).length > 0) {
-        setErrors(e);
-        checkoutAfterMethod.current = true;
-        openMethod("address");
-        return;
-      }
     }
     setErrors({});
     setView("checkout");
@@ -408,9 +389,11 @@ export function OrderFlow({
     setErrors(e);
     if (Object.keys(e).length > 0) {
       setSubmitError(null);
-      // An empty order belongs on the menu; a missing address in the delivery modal.
+      // An empty order belongs on the menu; anything else, the first checkout section to fix.
       if (e.cart) setView("menu");
-      else if (e.line1 || e.city || e.state || e.postcode) openMethod("address");
+      else if (e.date || e.slot) scrollToId("order-when");
+      else if (e.name || e.phone) scrollToId("order-details");
+      else scrollToId("order-method");
       return;
     }
     setSubmitting(true);
@@ -480,11 +463,113 @@ export function OrderFlow({
 
   const detail: ShopPackagePublic | undefined = detailKey ? pm.get(detailKey) : undefined;
   const methodLine = !methodChosen
-    ? "Delivery or pickup?"
+    ? null
     : type === "DELIVERY"
-      ? `Delivery to ${[addr.line1, addr.city].filter((s) => s.trim()).join(", ")}`
-      : "Pickup, location sent on WhatsApp";
+      ? addr.line1.trim()
+        ? `Delivery to ${[addr.line1, addr.city].filter((s) => s.trim()).join(", ")}`
+        : "Delivery"
+      : `Pickup in ${config.pickupArea}`;
   const canPlace = avail.ordersOpen && !noOpenDays;
+
+  // The menu, grouped by who cooks it (in the configured order), packages then add-ons.
+  const groups = useMemo(() => {
+    const names = [...new Set([...config.caterers, ...config.packages.map((p) => p.caterer)])];
+    return names
+      .map((caterer) => ({
+        caterer,
+        packages: config.packages.filter((p) => p.caterer === caterer && p.kind !== "ADDON"),
+        addons: config.packages.filter((p) => p.caterer === caterer && p.kind === "ADDON"),
+      }))
+      .filter((g) => g.packages.length + g.addons.length > 0);
+  }, [config.caterers, config.packages]);
+  // Caterer names only once there is more than one kitchen on the menu.
+  const showCaterers = groups.length > 1;
+  const festive = useMemo(() => isFestive(), []);
+
+  const packageCard = (p: ShopPackagePublic) => {
+    const qty = qtyOf(p.key);
+    return (
+      <article
+        key={p.key}
+        className={cn(
+          "grid content-start gap-4 rounded-card-md border p-3 pb-5 transition-colors",
+          qty > 0 ? "border-ember" : "border-cream-faint",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setDetailKey(p.key)}
+          aria-label={`View ${p.name} details`}
+          className="block rounded-card-sm text-left"
+        >
+          <PhotoSlot
+            src={p.images[0]}
+            alt={p.name}
+            note={`Photo: ${p.name}`}
+            radius="sm"
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="aspect-[4/3] min-h-0"
+          />
+        </button>
+        <div className="grid gap-1 px-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <b className="text-lg font-semibold text-cream">{p.name}</b>
+            <span className="text-ember">{formatRm(p.price)}</span>
+          </div>
+          <span className="text-[14px] text-cream-muted">{p.tagline}</span>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-2">
+          <button type="button" onClick={() => setDetailKey(p.key)} className={cn(linkButton, "text-[16px]")}>
+            View details
+          </button>
+          <Quantity name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
+        </div>
+      </article>
+    );
+  };
+
+  /** An add-on: one compact row, a photo only when there is one. */
+  const addonRow = (p: ShopPackagePublic) => {
+    const qty = qtyOf(p.key);
+    const hasDetails = p.description.trim() !== "" || p.includes.length > 0 || p.images.length > 0;
+    return (
+      <li
+        key={p.key}
+        className={cn(
+          "flex items-center gap-4 border-b border-ink-line px-4 py-3.5 last:border-b-0 sm:px-5",
+          qty > 0 && "bg-ember/5",
+        )}
+      >
+        {p.images[0] && (
+          <button
+            type="button"
+            onClick={() => setDetailKey(p.key)}
+            aria-label={`View ${p.name} details`}
+            className="shrink-0 rounded-card-sm"
+          >
+            <PhotoSlot src={p.images[0]} alt={p.name} radius="sm" sizes="64px" className="h-16 min-h-0 w-16 p-0" />
+          </button>
+        )}
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <b className="font-semibold text-cream">{p.name}</b>
+          {p.tagline && <span className="text-[15px] text-cream-muted">{p.tagline}</span>}
+          {hasDetails && (
+            <button
+              type="button"
+              onClick={() => setDetailKey(p.key)}
+              className="w-fit text-[15px] font-semibold text-cream underline underline-offset-4 hover:text-ember"
+            >
+              View details
+            </button>
+          )}
+        </div>
+        <div className="grid shrink-0 justify-items-end gap-2">
+          <span className="text-ember">{formatRm(p.price)}</span>
+          <Quantity small name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
+        </div>
+      </li>
+    );
+  };
 
   const placeButton = (block: boolean) => (
     <Button
@@ -508,14 +593,11 @@ export function OrderFlow({
       )}
     >
       <h2 className="m-0 text-lg font-semibold text-cream">Your order</h2>
-      <p className="m-0 flex flex-wrap items-center gap-x-3 border-b border-ink-line pb-3 text-[16px] text-cream-muted">
-        <span>{methodLine}</span>
-        <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[16px]")}>
-          {methodChosen ? "Change" : "Choose"}
-        </button>
-      </p>
+      {view === "checkout" && methodLine && (
+        <p className="m-0 border-b border-ink-line pb-3 text-[16px] text-cream-muted">{methodLine}</p>
+      )}
       {cart.length === 0 ? (
-        <p className="m-0 text-cream-muted">Nothing here yet. Add a package to start your order.</p>
+        <p className="m-0 text-cream-muted">Nothing here yet. Add something from the menu to start your order.</p>
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0">
           {cart.map((it) => {
@@ -578,16 +660,7 @@ export function OrderFlow({
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
             {view === "menu" ? (
               <div className="grid gap-6">
-                <div className="grid gap-2">
-                  <h2 className="display-sm m-0 text-cream">The menu</h2>
-                  {/* On a phone the order panel is hidden, so the method shows here. */}
-                  <p className="m-0 flex flex-wrap items-center gap-x-3 text-[16px] text-cream-muted lg:hidden">
-                    <span>{methodLine}</span>
-                    <button type="button" onClick={() => openMethod("method")} className={cn(linkButton, "text-[16px]")}>
-                      {methodChosen ? "Change" : "Choose"}
-                    </button>
-                  </p>
-                </div>
+                <h2 className="display-sm m-0 text-cream">The menu</h2>
                 {menuNotice && (
                   <Banner tone="error" title="Your order changed">
                     {menuNotice}
@@ -599,49 +672,34 @@ export function OrderFlow({
                     WhatsApp to order.
                   </p>
                 )}
-                <div className="grid items-start gap-4 sm:grid-cols-2">
-                  {config.packages.map((p) => {
-                    const qty = qtyOf(p.key);
-                    return (
-                      <article
-                        key={p.key}
-                        className={cn(
-                          "grid content-start gap-4 rounded-card-md border p-3 pb-5 transition-colors",
-                          qty > 0 ? "border-ember" : "border-cream-faint",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setDetailKey(p.key)}
-                          aria-label={`View ${p.name} details`}
-                          className="block rounded-card-sm text-left"
-                        >
-                          <PhotoSlot
-                            src={p.images[0]}
-                            alt={p.name}
-                            note={`Photo: ${p.name}`}
-                            radius="sm"
-                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                            className="aspect-[4/3] min-h-0"
-                          />
-                        </button>
-                        <div className="grid gap-1 px-2">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <b className="text-lg font-semibold text-cream">{p.name}</b>
-                            <span className="text-ember">{formatRm(p.price)}</span>
-                          </div>
-                          <span className="text-[14px] text-cream-muted">{p.tagline}</span>
+                {groups.map((g) => (
+                  <section key={g.caterer} aria-label={g.caterer} className="grid gap-5">
+                    {showCaterers && (
+                      <h3 className="m-0 border-b border-ink-line pb-2 text-xl font-semibold text-cream">{g.caterer}</h3>
+                    )}
+                    {g.packages.length > 0 && (
+                      <div className="grid items-start gap-4 sm:grid-cols-2">{g.packages.map(packageCard)}</div>
+                    )}
+                    {g.addons.length > 0 && (
+                      <div className="grid gap-3">
+                        <div className="grid gap-1">
+                          <h4 className="m-0 flex items-center gap-2 text-lg font-semibold text-cream">
+                            {festive && (
+                              <span className="text-pine">
+                                <TreeMark size={18} />
+                              </span>
+                            )}
+                            {festive ? "Christmas add-ons" : "Add-ons"}
+                          </h4>
+                          <p className="m-0 text-[15px] text-cream-muted">Order them on their own or with a package.</p>
                         </div>
-                        <div className="flex items-center justify-between gap-3 px-2">
-                          <button type="button" onClick={() => setDetailKey(p.key)} className={cn(linkButton, "text-[16px]")}>
-                            View details
-                          </button>
-                          <Quantity name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                        <ul className="m-0 grid list-none rounded-card-md border border-cream-faint p-0">
+                          {g.addons.map(addonRow)}
+                        </ul>
+                      </div>
+                    )}
+                  </section>
+                ))}
                 {/* The order panel shows this on a wide screen. */}
                 {errors.cart && <Banner tone="error" title={errors.cart} className="lg:hidden" />}
               </div>
@@ -663,10 +721,8 @@ export function OrderFlow({
                   <h2 className="display-sm m-0 text-cream">Checkout</h2>
                 </div>
 
-                <section className="grid gap-4">
-                  <h3 className="m-0 text-lg font-semibold text-cream">
-                    {type === "DELIVERY" ? "When should we deliver?" : "When will you pick up?"}
-                  </h3>
+                <section id="order-when" className="grid gap-4">
+                  <h3 className="m-0 text-lg font-semibold text-cream">When do you need it?</h3>
                   <WhenPicker
                     avail={avail}
                     date={date}
@@ -681,7 +737,7 @@ export function OrderFlow({
                   />
                 </section>
 
-                <section className="grid gap-4 border-t border-ink-line pt-8">
+                <section id="order-details" className="grid gap-4 border-t border-ink-line pt-8">
                   <h3 className="m-0 text-lg font-semibold text-cream">Your details</h3>
                   {customer.status === "signed-in" ? (
                     <p className="m-0 text-[16px] text-cream-muted [overflow-wrap:anywhere]">
@@ -741,6 +797,87 @@ export function OrderFlow({
                   </p>
                 </section>
 
+                <section id="order-method" className="grid gap-4 border-t border-ink-line pt-8">
+                  <h3 className="m-0 text-lg font-semibold text-cream">Delivery or pickup?</h3>
+                  <MethodChoice value={methodChosen ? type : null} onChoose={pickMethod} pickupArea={config.pickupArea} />
+                  {errors.method && (
+                    <p role="alert" className="type-small m-0 text-ember">
+                      {errors.method}
+                    </p>
+                  )}
+                  {methodChosen && type === "DELIVERY" && (
+                    <div className="grid gap-4">
+                      <Field
+                        label="Address line 1"
+                        value={addr.line1}
+                        onChange={(e) => {
+                          setAddr({ ...addr, line1: e.target.value });
+                          clearError("line1");
+                        }}
+                        error={errors.line1}
+                        autoComplete="address-line1"
+                      />
+                      <Field
+                        label="Address line 2"
+                        optional
+                        value={addr.line2}
+                        onChange={(e) => setAddr({ ...addr, line2: e.target.value })}
+                        autoComplete="address-line2"
+                      />
+                      <div className="grid items-start gap-4 sm:grid-cols-3">
+                        <Field
+                          label="City"
+                          value={addr.city}
+                          onChange={(e) => {
+                            setAddr({ ...addr, city: e.target.value });
+                            clearError("city");
+                          }}
+                          error={errors.city}
+                          autoComplete="address-level2"
+                        />
+                        <Field
+                          label="Postcode"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={addr.postcode}
+                          onChange={(e) => {
+                            setAddr({ ...addr, postcode: e.target.value.replace(/\D/g, "") });
+                            clearError("postcode");
+                          }}
+                          error={errors.postcode}
+                          autoComplete="postal-code"
+                        />
+                        <SelectField
+                          label="State"
+                          value={addr.state}
+                          onChange={(e) => {
+                            setAddr({ ...addr, state: e.target.value });
+                            clearError("state");
+                          }}
+                          error={errors.state}
+                        >
+                          {MY_STATES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </SelectField>
+                      </div>
+                      <TextareaField
+                        label="Delivery notes"
+                        optional
+                        placeholder="Gate, unit, landmarks"
+                        value={deliveryNotes}
+                        onChange={(e) => setDeliveryNotes(e.target.value)}
+                      />
+                      <p className="m-0 text-[15px] text-cream-muted">
+                        The delivery fee is not in the total shown here. We will WhatsApp you the fee after you
+                        order.
+                      </p>
+                    </div>
+                  )}
+                </section>
+
                 <section className="grid gap-4 border-t border-ink-line pt-8">
                   <h3 className="m-0 text-lg font-semibold text-cream">How much to pay now</h3>
                   <div className="grid grid-cols-2 gap-3">
@@ -766,8 +903,8 @@ export function OrderFlow({
                     ))}
                   </div>
                   <p className="m-0 text-[14px] text-cream-muted">
-                    Payment is the next step: bank transfer or QR, then upload your receipt. Your order is
-                    placed once you have paid.
+                    Payment is the next step: scan our QR or make a bank transfer, then tap &ldquo;Payment
+                    made&rdquo;. We confirm your order once the payment is in.
                   </p>
                 </section>
 
@@ -792,7 +929,7 @@ export function OrderFlow({
               <span className="text-[13px] uppercase tracking-wide text-cream-faint">
                 {view === "checkout"
                   ? `Pay now · total ${formatRm(total)}`
-                  : `${cartCount} ${cartCount === 1 ? "package" : "packages"}`}
+                  : `${cartCount} ${itemWord(cartCount)}`}
               </span>
               <b className="text-lg font-semibold text-cream">{formatRm(view === "checkout" ? dueNow : total)}</b>
             </div>
@@ -801,101 +938,6 @@ export function OrderFlow({
         </div>
       )}
 
-      <Modal
-        open={methodOpen}
-        onClose={closeMethod}
-        eyebrow="Order now"
-        title={methodStage === "address" ? "Where should we deliver?" : "Delivery or pickup?"}
-      >
-        {methodStage === "method" ? (
-          <>
-            <MethodChoice value={methodChosen ? type : null} onChoose={pickMethod} />
-            <p className="m-0 text-[14px] text-cream-muted">
-              You can change this any time before you place the order.
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="grid gap-4">
-              <Field
-                label="Address line 1"
-                value={addr.line1}
-                onChange={(e) => {
-                  setAddr({ ...addr, line1: e.target.value });
-                  clearError("line1");
-                }}
-                error={errors.line1}
-                autoComplete="address-line1"
-              />
-              <Field
-                label="Address line 2"
-                optional
-                value={addr.line2}
-                onChange={(e) => setAddr({ ...addr, line2: e.target.value })}
-                autoComplete="address-line2"
-              />
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <Field
-                  label="City"
-                  value={addr.city}
-                  onChange={(e) => {
-                  setAddr({ ...addr, city: e.target.value });
-                  clearError("city");
-                }}
-                  error={errors.city}
-                  autoComplete="address-level2"
-                />
-                <Field
-                  label="Postcode"
-                  inputMode="numeric"
-                  maxLength={5}
-                  value={addr.postcode}
-                  onChange={(e) => {
-                    setAddr({ ...addr, postcode: e.target.value.replace(/\D/g, "") });
-                    clearError("postcode");
-                  }}
-                  error={errors.postcode}
-                  autoComplete="postal-code"
-                />
-              </div>
-              <SelectField
-                label="State"
-                value={addr.state}
-                onChange={(e) => {
-                  setAddr({ ...addr, state: e.target.value });
-                  clearError("state");
-                }}
-                error={errors.state}
-              >
-                {MY_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </SelectField>
-              <TextareaField
-                label="Delivery notes"
-                optional
-                placeholder="Gate, unit, landmarks"
-                value={deliveryNotes}
-                onChange={(e) => setDeliveryNotes(e.target.value)}
-              />
-              <p className="m-0 text-[14px] text-cream-muted">
-                Delivery is charged separately. After you order, we WhatsApp you the delivery fee.
-                It is not part of the total shown here.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button variant="cream" chip={false} onClick={saveAddress}>
-                Deliver here
-              </Button>
-              <Button variant="ghost" onClick={() => setMethodStage("method")}>
-                Back
-              </Button>
-            </div>
-          </>
-        )}
-      </Modal>
 
       <Modal
         open={!!detail}

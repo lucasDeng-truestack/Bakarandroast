@@ -15,7 +15,18 @@ export const SHOP_PACKAGES_MAX = 50;
 /** The business WhatsApp number used until the owner sets one in the admin. Digits, with country code. */
 export const SHOP_WHATSAPP_DEFAULT = '601175126433';
 
-/** How the customer collects a pickup order. Exact address shared over WhatsApp. */
+/**
+ * Who cooks what on the /order menu. Every package and add-on names one, and the menu groups by
+ * them in this order. Add a caterer here (no migration needed: the column is plain text).
+ */
+export const SHOP_CATERERS = [
+  'Bakar & Roast',
+  'Pasta & Salads by Brunch Club',
+  'Cakes by Quinnery',
+] as const;
+export const SHOP_CATERER_DEFAULT = SHOP_CATERERS[0];
+
+/** The area shown for pickup when the owner has not saved the full pickup address. */
 export const SHOP_PICKUP_AREA = 'Taman SEA, Petaling Jaya';
 
 /**

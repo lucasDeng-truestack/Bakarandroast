@@ -586,6 +586,9 @@ model SystemSettings {
   /// ("601175126433"). Null = the built-in default. Bank and QR for /order payments reuse the
   /// cateringBank* and cateringPaymentQrUrl columns above (one set of details for the brand).
   shopWhatsappNumber          String?
+  /// Where pickup orders are collected, in full. Shown to the customer only after they say they
+  /// have paid (the thank-you page). Null = only the area (SHOP_PICKUP_AREA) is shown.
+  shopPickupAddress           String?
   updatedAt                   DateTime @updatedAt
 }
 
@@ -813,6 +816,8 @@ model ShopOrderItem {
   packageKey  String
   /// Snapshot so later price or name edits never rewrite past orders.
   packageName String
+  /// Who cooks it, copied from the package (e.g. "Cakes by Quinnery"). Null on older orders.
+  caterer     String?
   unitPrice   Decimal   @db.Decimal(10, 2)
   quantity    Int
 
@@ -823,23 +828,33 @@ model ShopOrderItem {
 /// (/admin/shop-packages). Order items copy the name and price and hold the id as a plain
 /// string (no relation), so a package can be edited or deleted without touching past orders.
 model ShopPackage {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   name        String
-  tagline     String   @default("")
-  description String   @default("")
+  tagline     String       @default("")
+  description String       @default("")
   /// "What's included" lines, in order.
   includes    String[]
   /// Photo URLs, cover first.
   images      String[]
-  price       Decimal  @db.Decimal(10, 2)
+  price       Decimal      @db.Decimal(10, 2)
   /// False hides it from the menu and refuses new orders for it.
-  active      Boolean  @default(true)
+  active      Boolean      @default(true)
   /// Menu order, lowest first.
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  sortOrder   Int          @default(0)
+  /// A full package, or an add-on sold on its own (a side, a dip, a cake).
+  kind        ShopItemKind @default(PACKAGE)
+  /// Who cooks it. One of SHOP_CATERERS (shop.config.ts); the menu groups by it.
+  caterer     String       @default("Bakar & Roast")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([active, sortOrder])
+}
+
+/// What a menu item is: a package (the main spread) or an add-on ordered on its own.
+enum ShopItemKind {
+  PACKAGE
+  ADDON
 }
 
 /// A payment receipt the customer uploaded from their order page.

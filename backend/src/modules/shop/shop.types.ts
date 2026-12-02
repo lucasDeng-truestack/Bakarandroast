@@ -1,4 +1,4 @@
-import { ShopFulfilmentType, ShopOrderStatus, ShopPaymentChoice } from '@prisma/client';
+import { ShopFulfilmentType, ShopItemKind, ShopOrderStatus, ShopPaymentChoice } from '@prisma/client';
 
 /** GET /shop/config — the static parts the /order page needs before any order exists. */
 export type ShopConfigPublic = {
@@ -12,7 +12,13 @@ export type ShopConfigPublic = {
     images: string[];
     /** Decimal string with two places, e.g. "88.00". */
     price: string;
+    /** A package (the main spread) or an add-on ordered on its own. */
+    kind: ShopItemKind;
+    /** Who cooks it, one of `caterers`. */
+    caterer: string;
   }[];
+  /** Every caterer, in menu order. */
+  caterers: string[];
   pickupArea: string;
   /** Inclusive YYYY-MM-DD bounds for the fulfilment date. */
   minDate: string;
@@ -36,6 +42,8 @@ export type ShopPackageAdmin = {
   price: string;
   active: boolean;
   sortOrder: number;
+  kind: ShopItemKind;
+  caterer: string;
   updatedAt: string;
 };
 
@@ -56,8 +64,12 @@ export type ShopContact = {
   whatsappDisplay: string;
 };
 
-/** The saved order page: the order plus where to pay. */
-export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails };
+/**
+ * The saved order page: the order plus where to pay. `pickupAddress` is the full pickup address,
+ * for a pickup order only, and only once the customer has said they paid (or the owner has
+ * confirmed payment); until then it is null and the page shows `pickupArea`.
+ */
+export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails; pickupAddress: string | null };
 
 /** One open fulfilment date with the exact time slots offered on it. */
 export type ShopAvailabilityDay = {
@@ -104,6 +116,8 @@ export type ShopSchedule = {
 export type ShopOrderItemView = {
   packageKey: string;
   packageName: string;
+  /** Who cooks it. Null on orders placed before caterers existed. */
+  caterer: string | null;
   unitPrice: string;
   quantity: number;
 };
@@ -175,7 +189,7 @@ export type ShopOrderMine = {
   total: string;
   /** "2 × Family Feast, 1 × Smoke Box" */
   summary: string;
-  /** True once the customer has uploaded at least one receipt. */
+  /** True once the customer has said they paid (or, on older orders, uploaded a receipt). */
   receiptUploaded: boolean;
   createdAt: string;
 };

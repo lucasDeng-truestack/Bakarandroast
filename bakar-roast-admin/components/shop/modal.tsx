@@ -17,6 +17,7 @@ export function Modal({
   title,
   eyebrow,
   wide = false,
+  footer,
   children,
 }: {
   open: boolean;
@@ -24,6 +25,8 @@ export function Modal({
   title: ReactNode;
   eyebrow?: ReactNode;
   wide?: boolean;
+  /** Pinned to the bottom of the panel, so it stays in view however tall the content is. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -108,6 +111,11 @@ export function Modal({
           </button>
         </div>
         {children}
+        {footer && (
+          <div className="sticky -bottom-7 z-10 -mx-7 -mb-7 border-t border-ink-line bg-ink-raised px-7 pb-7 pt-4 max-sm:-bottom-[max(24px,env(safe-area-inset-bottom))] max-sm:-mx-5 max-sm:-mb-[max(24px,env(safe-area-inset-bottom))] max-sm:px-5 max-sm:pb-[max(24px,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </div>
     </dialog>
   );

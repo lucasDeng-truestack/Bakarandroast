@@ -13,7 +13,7 @@ import { isSessionGone } from "@/lib/admin-session";
 import { cn } from "@/lib/utils";
 import { Banner, ErrorMark } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, TextareaField } from "@/components/ui/field";
 import { PhoneField, isValidPhoneNumber } from "@/components/ui/phone-field";
 import { useAdmin } from "@/components/admin/admin-context";
 import { describeError } from "@/components/admin/admin-page";
@@ -28,6 +28,7 @@ type Draft = {
   accountNumber: string;
   qrUrl: string;
   whatsapp: string;
+  pickupAddress: string;
 };
 
 /** "601175126433" or "+601175126433" -> "+60 11-7512 6433", as the customer site shows it. */
@@ -44,6 +45,7 @@ const toDraft = (s: ShopContactSettings): Draft => ({
   accountNumber: s.cateringBankAccountNumber ?? "",
   qrUrl: s.cateringPaymentQrUrl ?? "",
   whatsapp: s.shopWhatsappNumber ? `+${s.shopWhatsappNumber}` : "",
+  pickupAddress: s.shopPickupAddress ?? "",
 });
 
 const same = (a: Draft, b: Draft) =>
@@ -121,6 +123,7 @@ export function ShopSettingsForm({
           shopBankAccountNumber: d.accountNumber.trim(),
           shopPaymentQrUrl: d.qrUrl.trim(),
           shopWhatsappNumber: d.whatsapp.trim(),
+          shopPickupAddress: d.pickupAddress.trim(),
         }),
       );
       // Read back what was stored, so the number shows in its saved form.
@@ -228,6 +231,20 @@ export function ShopSettingsForm({
               </p>
             )}
           </Block>
+
+          <Block title="Pickup address">
+            <TextareaField
+              size="sm"
+              label="Where customers collect pickup orders"
+              optional
+              rows={3}
+              maxLength={300}
+              placeholder={"12, Jalan SS 2/3\nTaman SEA, 47300 Petaling Jaya, Selangor"}
+              help="Shown in full on the thank-you page once a pickup customer has paid, with a Google Maps link. Until then they only see the area."
+              value={d.pickupAddress}
+              onChange={(e) => set({ pickupAddress: e.target.value })}
+            />
+          </Block>
         </div>
 
         <div className={cn("grid min-w-0 content-start gap-4", section !== "contact" && "hidden")}>
@@ -254,6 +271,7 @@ export function ShopSettingsForm({
             railRow("Account number", base.accountNumber, "Not set"),
             railRow("QR", base.qrUrl.trim() ? "Uploaded" : "", "None"),
             railRow("WhatsApp", showPhone(base.whatsapp), "Built-in number"),
+            railRow("Pickup address", base.pickupAddress, "Area only"),
           ]}
           note="What customers see now. It updates after you save."
         />
