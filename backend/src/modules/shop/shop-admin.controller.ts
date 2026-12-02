@@ -24,7 +24,9 @@ import {
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
+  MoveShopPackagesDto,
   RenameShopKitchenDto,
+  ShopPackageIdsDto,
   ReorderShopPackagesDto,
   UpdateShopPackageDto,
 } from './dto/shop-package.dto';
@@ -118,6 +120,24 @@ export class ShopAdminController {
   @Roles('OWNER', 'MANAGER')
   createPackage(@Body() dto: CreateShopPackageDto) {
     return this.shop.createPackage(dto);
+  }
+
+  /** Move several items to another kitchen. Declared before packages/:id on purpose. */
+  @Post('packages/move')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  movePackages(@Body() dto: MoveShopPackagesDto) {
+    return this.shop.movePackages(dto);
+  }
+
+  /** Delete several items at once. Declared before packages/:id on purpose. */
+  @Post('packages/delete')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  deletePackages(@Body() dto: ShopPackageIdsDto) {
+    return this.shop.deletePackages(dto);
   }
 
   /** Rename a kitchen on all its menu items. Declared before packages/:id on purpose. */

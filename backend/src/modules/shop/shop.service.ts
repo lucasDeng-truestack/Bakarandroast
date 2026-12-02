@@ -32,7 +32,9 @@ import {
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
+  MoveShopPackagesDto,
   RenameShopKitchenDto,
+  ShopPackageIdsDto,
   ReorderShopPackagesDto,
   UpdateShopPackageDto,
 } from './dto/shop-package.dto';
@@ -817,6 +819,21 @@ export class ShopService {
       throw err;
     }
     return { deleted: true };
+  }
+
+  /** Move the picked items to another kitchen. Ids that no longer exist are skipped. */
+  async movePackages(dto: MoveShopPackagesDto): Promise<ShopPackageAdmin[]> {
+    await this.prisma.shopPackage.updateMany({
+      where: { id: { in: dto.ids } },
+      data: { caterer: dto.caterer },
+    });
+    return this.listPackages();
+  }
+
+  /** Delete the picked items. Past orders keep their own copy of each one. */
+  async deletePackages(dto: ShopPackageIdsDto): Promise<ShopPackageAdmin[]> {
+    await this.prisma.shopPackage.deleteMany({ where: { id: { in: dto.ids } } });
+    return this.listPackages();
   }
 
   /** Set the menu order from a list of ids. Ids that no longer exist are skipped. */

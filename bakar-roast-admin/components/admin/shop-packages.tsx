@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Utensils } from "lucide-react";
+import { ArrowRightLeft, Check, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils } from "lucide-react";
 import {
   shopAdminListPackages,
+  shopAdminDeletePackages,
+  shopAdminMovePackages,
   shopAdminRenameKitchen,
   shopAdminReorderPackages,
   shopAdminUpdatePackage,
@@ -20,6 +22,8 @@ import { cn } from "@/lib/utils";
 import { Banner, EmptyState, Skeleton } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Dialog } from "@/components/ui/dialog";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { Toggle } from "@/components/ui/toggle";
 import { useAdmin } from "@/components/admin/admin-context";
 import { AdminPage, describeError, LoadError } from "@/components/admin/admin-page";
@@ -161,6 +165,15 @@ export function ShopPackagesScreen() {
   const [renameTo, setRenameTo] = useState<string | null>(null);
   const [renameError, setRenameError] = useState("");
   const [renaming, setRenaming] = useState(false);
+  // Edit mode: pick several items, then move them to another kitchen or delete them.
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveTo, setMoveTo] = useState("");
+  const [moveNew, setMoveNew] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState("");
 
   const all = q.data;
   // Kitchens in menu order: ours first, then where each one's first item sits.
@@ -240,6 +253,64 @@ export function ShopPackagesScreen() {
     }
   };
 
+  const pickedHere = list?.filter((p) => picked.has(p.id)) ?? [];
+  const allPicked = !!list && list.length > 0 && pickedHere.length === list.length;
+  const itemsWord = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
+  const togglePick = (id: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const stopEditing = () => {
+    setEditing(false);
+    setPicked(new Set());
+    setRenameTo(null);
+    setRenameError("");
+  };
+  const NEW = "__new__";
+  const moveTarget = moveTo === NEW ? moveNew.trim() : moveTo;
+
+  const moveItems = async () => {
+    if (!moveTarget) return setBulkError(moveTo === NEW ? "Enter the new kitchen's name." : "Choose a kitchen.");
+    setBulkBusy(true);
+    setBulkError("");
+    try {
+      const ids = pickedHere.map((p) => p.id);
+      const fresh = await run((t) => shopAdminMovePackages(t, ids, moveTarget));
+      q.setData(() => fresh);
+      setMoveOpen(false);
+      setPicked(new Set());
+      setNotice({ tone: "ok", title: `Moved ${itemsWord(ids.length)} to ${moveTarget}.`, help: "The order page shows them under that kitchen now." });
+      // A kitchen with nothing left drops off: go back to ours.
+      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
+    } catch (err) {
+      if (!isSessionGone(err)) setBulkError(describeError(err).title);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const deleteItems = async () => {
+    setBulkBusy(true);
+    setBulkError("");
+    try {
+      const ids = pickedHere.map((p) => p.id);
+      const fresh = await run((t) => shopAdminDeletePackages(t, ids));
+      q.setData(() => fresh);
+      setDeleteOpen(false);
+      setPicked(new Set());
+      setNotice({ tone: "ok", title: `Deleted ${itemsWord(ids.length)}.`, help: "Past orders keep their own copy of each one." });
+      // A kitchen with nothing left drops off: go back to ours.
+      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
+    } catch (err) {
+      if (!isSessionGone(err)) setBulkError(describeError(err).title);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   return (
     <AdminPage
       eyebrow="Bakar & Roast"
@@ -251,6 +322,18 @@ export function ShopPackagesScreen() {
             <span className="inline-flex items-center gap-2">
               <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
               Refresh
+            </span>
+          </Button>
+          <Button
+            size="sm"
+            variant={editing ? "cream" : "ghost"}
+            aria-pressed={editing}
+            disabled={!list || list.length === 0}
+            onClick={() => (editing ? stopEditing() : (setEditing(true), setNotice(null)))}
+          >
+            <span className="inline-flex items-center gap-2">
+              {editing ? <Check aria-hidden size={16} strokeWidth={1.75} /> : <Pencil aria-hidden size={16} strokeWidth={1.75} />}
+              {editing ? "Done" : "Edit"}
             </span>
           </Button>
           <AddMenu kitchen={kitchen} ours={ours} />
@@ -277,6 +360,7 @@ export function ShopPackagesScreen() {
                 setNotice(null);
                 setRenameTo(null);
                 setRenameError("");
+                setPicked(new Set());
                 router.replace(menuHref(k), { scroll: false });
               }}
               className={cn(
@@ -293,26 +377,73 @@ export function ShopPackagesScreen() {
         })}
       </div>
 
-      {!ours && all !== undefined && (
-        renameTo === null ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-cream-muted">Items cooked by {kitchen}.</span>
-            <button
-              type="button"
-              onClick={() => {
-                setRenameTo(kitchen);
-                setRenameError("");
-                requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
-            >
-              <Pencil aria-hidden size={14} />
-              Rename kitchen
-            </button>
+      {editing && list && list.length > 0 && (
+        <div className="sticky top-2 z-20 grid gap-3 rounded-card-sm border border-ember/40 bg-ink-raised p-3 shadow-[0_8px_24px_rgb(40_30_20/0.10)]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-cream">
+              <input
+                type="checkbox"
+                className="size-5 accent-[rgb(200_80_30)]"
+                checked={allPicked}
+                ref={(el) => {
+                  if (el) el.indeterminate = pickedHere.length > 0 && !allPicked;
+                }}
+                onChange={() => setPicked(allPicked ? new Set() : new Set(list.map((p) => p.id)))}
+              />
+              {pickedHere.length === 0 ? "Select all" : `${pickedHere.length} selected`}
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pickedHere.length === 0}
+                onClick={() => {
+                  setMoveTo(kitchens.find((k) => k !== kitchen) ?? NEW);
+                  setMoveNew("");
+                  setBulkError("");
+                  setMoveOpen(true);
+                }}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ArrowRightLeft aria-hidden size={16} strokeWidth={1.75} />
+                  Move to kitchen
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pickedHere.length === 0}
+                onClick={() => {
+                  setBulkError("");
+                  setDeleteOpen(true);
+                }}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Trash2 aria-hidden size={16} strokeWidth={1.75} />
+                  Delete
+                </span>
+              </Button>
+              {!ours && renameTo === null && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setRenameTo(kitchen);
+                    setRenameError("");
+                    requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
+                  }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Pencil aria-hidden size={16} strokeWidth={1.75} />
+                    Rename kitchen
+                  </span>
+                </Button>
+              )}
+            </div>
           </div>
-        ) : (
+          {!ours && renameTo !== null && (
           <form
-            className="grid max-w-[520px] gap-3 rounded-card-sm bg-ink-raised p-4"
+            className="grid max-w-[520px] gap-3 border-t border-ink-line pt-3"
             onSubmit={(e) => {
               e.preventDefault();
               if (!renaming) void rename();
@@ -349,7 +480,8 @@ export function ShopPackagesScreen() {
               </Button>
             </div>
           </form>
-        )
+          )}
+        </div>
       )}
 
       {list === undefined ? (
@@ -387,9 +519,28 @@ export function ShopPackagesScreen() {
                 {list.map((pkg, i) => (
                   <li
                     key={pkg.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-card-sm bg-ink-raised px-3.5 py-3"
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-3 rounded-card-sm border bg-ink-raised px-3.5 py-3",
+                      editing && picked.has(pkg.id) ? "border-ember" : "border-transparent",
+                    )}
                   >
-                    <div className={cn("flex min-w-0 flex-[1_1_260px] items-center gap-3", !pkg.active && "opacity-50")}>
+                    {editing && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${pkg.name}`}
+                        className="size-5 flex-none cursor-pointer accent-[rgb(200_80_30)]"
+                        checked={picked.has(pkg.id)}
+                        onChange={() => togglePick(pkg.id)}
+                      />
+                    )}
+                    <div
+                      onClick={editing ? () => togglePick(pkg.id) : undefined}
+                      className={cn(
+                        "flex min-w-0 flex-[1_1_260px] items-center gap-3",
+                        !pkg.active && "opacity-50",
+                        editing && "cursor-pointer",
+                      )}
+                    >
                       <div aria-hidden className="w-[72px] flex-none">
                         <MenuPhoto url={pkg.images[0]} alt="" sizes="72px" className="h-[54px] rounded-[10px]" />
                       </div>
@@ -414,7 +565,7 @@ export function ShopPackagesScreen() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className={cn("flex flex-wrap items-center gap-2", editing && "hidden")}>
                       <OrderArrows name={pkg.name} first={i === 0} last={i === list.length - 1} onMove={(dir) => void move(i, dir)} />
                       <Toggle
                         label={<span className="sr-only">Show {pkg.name} on the order page</span>}
@@ -436,6 +587,64 @@ export function ShopPackagesScreen() {
           )}
         </>
       )}
+
+      <Dialog
+        open={moveOpen}
+        onClose={() => !bulkBusy && setMoveOpen(false)}
+        title={`Move ${itemsWord(pickedHere.length)} to another kitchen`}
+        description="They show under that kitchen's tab on the order page. Past orders keep the name they were placed with."
+        confirmLabel="Move"
+        cancelLabel="Cancel"
+        confirmLoading={bulkBusy}
+        confirmLoadingLabel="Moving"
+        onConfirm={() => void moveItems()}
+      >
+        <div className="grid gap-3 text-left">
+          <SelectMenu
+            label="Move to"
+            value={moveTo}
+            onChange={(v) => {
+              setMoveTo(v);
+              setBulkError("");
+              if (v === NEW) requestAnimationFrame(() => document.getElementById("move-new-kitchen")?.focus());
+            }}
+            options={[
+              ...kitchens.filter((k) => k !== kitchen).map((k) => ({ value: k, label: k })),
+              { value: NEW, label: "A new kitchen", hint: "Type its name below" },
+            ]}
+          />
+          {moveTo === NEW && (
+            <Field
+              id="move-new-kitchen"
+              size="sm"
+              label="New kitchen name"
+              placeholder="Cakes by Quinnery"
+              autoComplete="off"
+              maxLength={80}
+              value={moveNew}
+              onChange={(e) => {
+                setMoveNew(e.target.value);
+                setBulkError("");
+              }}
+            />
+          )}
+          {bulkError && <p className="type-small m-0 text-cream">{bulkError}</p>}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={deleteOpen}
+        onClose={() => !bulkBusy && setDeleteOpen(false)}
+        title={`Delete ${itemsWord(pickedHere.length)}?`}
+        description={`${pickedHere.map((p) => p.name).join(", ")}. This cannot be undone. Past orders keep their own copy.`}
+        confirmLabel={`Delete ${itemsWord(pickedHere.length)}`}
+        cancelLabel="Keep them"
+        confirmLoading={bulkBusy}
+        confirmLoadingLabel="Deleting"
+        onConfirm={() => void deleteItems()}
+      >
+        {bulkError && <p className="type-small m-0 text-cream">{bulkError}</p>}
+      </Dialog>
     </AdminPage>
   );
 }

@@ -174,3 +174,23 @@ export class RenameShopKitchenDto {
   @MaxLength(SHOP_CATERER_MAX_LENGTH, { message: `Keep the kitchen name under ${SHOP_CATERER_MAX_LENGTH} characters.` })
   to: string;
 }
+
+/** Several menu items picked in the admin's edit mode. */
+export class ShopPackageIdsDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Pick at least one item.' })
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  ids: string[];
+}
+
+/** Move the picked items to another kitchen (an existing one or a new name). */
+export class MoveShopPackagesDto extends ShopPackageIdsDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Choose the kitchen to move them to.' })
+  @MaxLength(SHOP_CATERER_MAX_LENGTH, { message: `Keep the kitchen name under ${SHOP_CATERER_MAX_LENGTH} characters.` })
+  caterer: string;
+}
