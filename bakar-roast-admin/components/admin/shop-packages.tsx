@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightLeft, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils, X } from "lucide-react";
+import { ArrowRightLeft, Check, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils } from "lucide-react";
 import {
   shopAdminListPackages,
   shopAdminDeletePackages,
@@ -177,8 +177,9 @@ export function ShopPackagesScreen() {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>(() => doneNotice(params.get("done"), params.get("name") ?? "the item"));
   const [busy, setBusy] = useState<string | null>(null);
-  // Ticked items (any time, no edit mode): the bottom bar moves or deletes them. Shift-click
-  // ticks a run from the last box ticked.
+  // Edit mode: the tick boxes slide in and the bottom bar moves or deletes what is ticked.
+  // Shift-click ticks a run from the last box ticked.
+  const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const lastPick = useRef<number | null>(null);
   // The items the Move dialog is for: the ticked ones, or one row's own Move.
@@ -270,6 +271,10 @@ export function ShopPackagesScreen() {
     setPicked(new Set());
     lastPick.current = null;
   };
+  const stopEditing = () => {
+    setEditing(false);
+    clearPicks();
+  };
   const openMove = (ids: string[]) => {
     setMoveIds(ids);
     setMoveTo(kitchens.find((k) => k !== kitchen) ?? NEW);
@@ -319,20 +324,24 @@ export function ShopPackagesScreen() {
     }
   };
 
+  const none = pickedHere.length === 0;
   const selectionBar = (phone: boolean) => (
     <div
       role="region"
-      aria-label="Selected items"
+      aria-label="Edit the menu"
       className={cn(
-        "flex flex-wrap items-center gap-2",
+        "flex flex-wrap items-center gap-2 motion-safe:animate-bar-up",
         phone
           ? "w-full"
           : "mx-auto w-fit rounded-full border border-ember/40 bg-ink-raised py-2 pl-5 pr-2 shadow-[0_12px_32px_rgb(40_30_20/0.18)]",
       )}
     >
       <span className={cn("font-semibold text-cream", phone && "basis-full text-[15px]")}>
-        {pickedHere.length} selected
-        {!allPicked && list && (
+        {/* The key replays the pop each time the count changes. */}
+        <span key={pickedHere.length} className="inline-block motion-safe:animate-pop">
+          {none ? "Tap items to select" : `${pickedHere.length} selected`}
+        </span>
+        {!allPicked && list && list.length > 0 && (
           <button
             type="button"
             onClick={() => setPicked(new Set(list.map((p) => p.id)))}
@@ -341,8 +350,17 @@ export function ShopPackagesScreen() {
             Select all {list.length}
           </button>
         )}
+        {allPicked && (
+          <button
+            type="button"
+            onClick={clearPicks}
+            className="ml-3 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream"
+          >
+            Select none
+          </button>
+        )}
       </span>
-      <Button size="sm" onClick={() => openMove(pickedHere.map((p) => p.id))} className={cn(phone && "flex-1")}>
+      <Button size="sm" disabled={none} onClick={() => openMove(pickedHere.map((p) => p.id))} className={cn(phone && "flex-1")}>
         <span className="inline-flex items-center gap-2">
           <ArrowRightLeft aria-hidden size={16} strokeWidth={1.75} />
           Move to kitchen
@@ -351,6 +369,7 @@ export function ShopPackagesScreen() {
       <Button
         size="sm"
         variant="ghost"
+        disabled={none}
         onClick={() => {
           setBulkError("");
           setDeleteOpen(true);
@@ -362,8 +381,11 @@ export function ShopPackagesScreen() {
           Delete
         </span>
       </Button>
-      <Button size="sm" variant="ghost" onClick={clearPicks} aria-label="Clear the selection">
-        <X aria-hidden size={16} strokeWidth={1.75} />
+      <Button size="sm" variant="cream" onClick={stopEditing}>
+        <span className="inline-flex items-center gap-2">
+          <Check aria-hidden size={16} strokeWidth={2} />
+          Done
+        </span>
       </Button>
     </div>
   );
@@ -385,6 +407,18 @@ export function ShopPackagesScreen() {
             <span className="inline-flex items-center gap-2">
               <Store aria-hidden size={16} strokeWidth={1.75} />
               Kitchens
+            </span>
+          </Button>
+          <Button
+            size="sm"
+            variant={editing ? "cream" : "ghost"}
+            aria-pressed={editing}
+            disabled={!list || list.length === 0}
+            onClick={() => (editing ? stopEditing() : setEditing(true))}
+          >
+            <span className="inline-flex items-center gap-2">
+              {editing ? <Check aria-hidden size={16} strokeWidth={2} /> : <Pencil aria-hidden size={16} strokeWidth={1.75} />}
+              {editing ? "Done" : "Edit"}
             </span>
           </Button>
           <AddMenu kitchen={kitchen} ours={ours} />
@@ -463,26 +497,43 @@ export function ShopPackagesScreen() {
                     key={pkg.id}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 rounded-card-sm border bg-ink-raised px-3.5 py-3",
-                      picked.has(pkg.id) ? "border-ember" : "border-transparent",
+                      "transition-[border-color,background-color,transform] duration-200 motion-reduce:transition-none",
+                      editing && picked.has(pkg.id) ? "border-ember bg-ember/[0.06]" : "border-transparent",
+                      editing && "active:scale-[0.995]",
                     )}
                   >
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${pkg.name}`}
-                      title="Select. Shift-click to select a run."
-                      className="size-5 flex-none cursor-pointer accent-[rgb(200_80_30)]"
-                      checked={picked.has(pkg.id)}
-                      onChange={() => {}}
-                      onClick={(e) => pick(i, e.shiftKey)}
-                    />
-                    {/* The photo and text also tick the row, so a wide target works with Shift too. */}
+                    {/* The tick box slides in with Edit and out with Done (the negative margin eats the row gap). */}
                     <div
-                      onClick={(e) => {
-                        if (e.shiftKey) window.getSelection()?.removeAllRanges();
-                        pick(i, e.shiftKey);
-                      }}
                       className={cn(
-                        "flex min-w-0 flex-[1_1_260px] cursor-pointer select-none items-center gap-3",
+                        "flex-none overflow-hidden transition-all duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none",
+                        editing ? "w-5 opacity-100" : "-mr-3 w-0 opacity-0",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${pkg.name}`}
+                        title="Select. Shift-click to select a run."
+                        tabIndex={editing ? 0 : -1}
+                        disabled={!editing}
+                        className="block size-5 cursor-pointer accent-[rgb(200_80_30)] transition-transform duration-150 checked:scale-110 motion-reduce:transition-none"
+                        checked={picked.has(pkg.id)}
+                        onChange={() => {}}
+                        onClick={(e) => pick(i, e.shiftKey)}
+                      />
+                    </div>
+                    {/* While editing, the photo and text tick the row too, so a wide target works with Shift. */}
+                    <div
+                      onClick={
+                        editing
+                          ? (e) => {
+                              if (e.shiftKey) window.getSelection()?.removeAllRanges();
+                              pick(i, e.shiftKey);
+                            }
+                          : undefined
+                      }
+                      className={cn(
+                        "flex min-w-0 flex-[1_1_260px] items-center gap-3",
+                        editing && "cursor-pointer select-none",
                         !pkg.active && "opacity-50",
                       )}
                     >
@@ -510,7 +561,14 @@ export function ShopPackagesScreen() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    {/* The row's own controls fold away while editing, so a tap only ever ticks. */}
+                    <div
+                      aria-hidden={editing || undefined}
+                      className={cn(
+                        "flex flex-wrap items-center gap-2 overflow-hidden transition-all duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none",
+                        editing ? "pointer-events-none invisible max-h-0 max-w-0 opacity-0" : "max-h-40 max-w-[640px] opacity-100",
+                      )}
+                    >
                       <OrderArrows name={pkg.name} first={i === 0} last={i === list.length - 1} onMove={(dir) => void move(i, dir)} />
                       <Toggle
                         label={<span className="sr-only">Show {pkg.name} on the order page</span>}
@@ -535,11 +593,11 @@ export function ShopPackagesScreen() {
                 ))}
               </ul>
 
-              {pickedHere.length > 0 && (
+              {editing && (
                 <>
                   {/* Wide screens: sticks to the bottom of the window while the list is in view. */}
                   <div className="sticky bottom-4 z-20 max-lg:hidden">{selectionBar(false)}</div>
-                  {/* Phones: takes the place of the bottom navigation until nothing is ticked. */}
+                  {/* Phones: takes the place of the bottom navigation until Done. */}
                   <AdminActionBar>{selectionBar(true)}</AdminActionBar>
                 </>
               )}

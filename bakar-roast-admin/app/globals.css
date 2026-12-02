@@ -416,3 +416,29 @@ html[data-theme="light"] [data-theme="dark"] .brand-logo-dark {
 html[data-theme="light"] .phone-field .PhoneInputCountrySelect {
   color-scheme: light;
 }
+
+/* Admin menu edit mode: the bottom bar rises into place; a changed count gives a small pop.
+   Used with motion-safe:, so reduced-motion users get neither. */
+@layer utilities {
+  .animate-bar-up {
+    animation: bar-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-pop {
+    animation: pop 0.22s ease-out both;
+  }
+}
+@keyframes bar-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.06);
+  }
+}
