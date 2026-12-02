@@ -32,7 +32,7 @@ import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { Block } from "@/components/admin/bun-theory/order-parts";
 import { useLeaveGuard } from "@/components/admin/bun-theory/menu-editor";
 import { MenuPhoto } from "@/components/admin/bun-theory/menu-photo";
-import { PACKAGE_LIST, menuHref } from "@/components/admin/shop-packages";
+import { PACKAGE_LIST, menuHref, useHouseKitchen } from "@/components/admin/shop-packages";
 
 // Mirrors the backend limits (shop.config.ts and shop-package.dto.ts).
 const MAX_PHOTOS = 6;
@@ -54,7 +54,7 @@ type Draft = {
 
 type Errors = { name?: string; price?: string; includes?: string; caterer?: string };
 
-const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE"): Draft => ({
+const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE", house = SHOP_CATERER_DEFAULT): Draft => ({
   name: p?.name ?? "",
   price: p ? p.price.replace(/\.00$/, "") : "",
   tagline: p?.tagline ?? "",
@@ -63,7 +63,7 @@ const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE"): Draft =>
   images: p?.images ?? [],
   active: p?.active ?? true,
   kind: p?.kind ?? kind,
-  caterer: p?.caterer ?? SHOP_CATERER_DEFAULT,
+  caterer: p?.caterer ?? house,
 });
 
 const includeLines = (text: string) =>
@@ -118,11 +118,12 @@ const comparable = (d: Draft) =>
 /** `/admin/shop-packages/new` (no id) or `/admin/shop-packages/[id]`. Finds the package in the list. */
 export function ShopPackageEditorScreen({ id }: { id?: string }) {
   const q = useAdminQuery((t) => shopAdminListPackages(t), []);
+  const { house, ready: houseReady } = useHouseKitchen();
   const pkg = id ? q.data?.find((p) => p.id === id) : undefined;
   const missing = !!id && q.data !== undefined && !pkg;
   useAdminTopBar({ title: id ? (pkg?.name ?? "Menu item") : "New menu item", back: PACKAGE_LIST });
 
-  if (q.data === undefined) {
+  if (q.data === undefined || !houseReady) {
     return q.error ? (
       <LoadError onRetry={q.reload} />
     ) : (
@@ -153,18 +154,18 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
     );
   }
   // Every kitchen already on the menu, with how many items each cooks. Ours always leads.
-  const counts = new Map<string, number>([[SHOP_CATERER_DEFAULT, 0]]);
+  const counts = new Map<string, number>([[house, 0]]);
   for (const p of q.data) counts.set(p.caterer, (counts.get(p.caterer) ?? 0) + 1);
   const kitchens = [...counts].map(([name, count]) => ({ name, count }));
-  return <Editor key={pkg?.id ?? "new"} pkg={pkg} kitchens={kitchens} />;
+  return <Editor key={pkg?.id ?? "new"} pkg={pkg} kitchens={kitchens} house={house} />;
 }
 
 /** The two kinds of menu item, as a pair of buttons. */
 const CATERER_TONE = ["bg-[rgb(200_80_30)]", "bg-[rgb(40_110_70)]", "bg-[rgb(190_90_130)]", "bg-[rgb(60_100_170)]", "bg-[rgb(150_110_40)]", "bg-[rgb(110_80_160)]"];
 
 /** A round initials mark for a kitchen, its colour fixed by its name. */
-function CatererBadge({ name }: { name: string }) {
-  const i = name === SHOP_CATERER_DEFAULT ? 0 : 1 + ([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % (CATERER_TONE.length - 1));
+function CatererBadge({ name, ours }: { name: string; ours?: boolean }) {
+  const i = ours ? 0 : 1 + ([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % (CATERER_TONE.length - 1));
   // "Cakes by Quinnery" -> the kitchen's own name, "Quinnery".
   const initials = (name.split(/\s+by\s+/i).pop() ?? name)
     .split(/[\s&]+/)
@@ -218,7 +219,15 @@ function KindSwitch({ value, onChange }: { value: ShopItemKind; onChange: (k: Sh
  */
 const NEW_KITCHEN = "__new__";
 
-function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: string; count: number }[] }) {
+function Editor({
+  pkg,
+  kitchens,
+  house,
+}: {
+  pkg?: ShopPackageAdmin;
+  kitchens: { name: string; count: number }[];
+  house: string;
+}) {
   const { run } = useAdmin();
   const { upload, uploading } = useUpload();
   // "Single item" in the Add menu opens /new?kind=ADDON.
@@ -227,7 +236,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
   const startKind: ShopItemKind = params?.get("kind") === "ADDON" ? "ADDON" : "PACKAGE";
   const startKitchen = pkg ? null : params?.get("kitchen");
   const [base, setBase] = useState(() => {
-    const draft = toDraft(pkg, startKind);
+    const draft = toDraft(pkg, startKind, house);
     if (startKitchen === "new") return { ...draft, caterer: "" };
     return startKitchen && kitchens.some((k) => k.name === startKitchen) ? { ...draft, caterer: startKitchen } : draft;
   });
@@ -317,7 +326,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
     }
   };
 
-  const back = menuHref(base.caterer || SHOP_CATERER_DEFAULT);
+  const back = menuHref(base.caterer || house);
   const discard = () => (dirty ? setLeaveTo(back) : leave(back));
 
   const actions = (bar: boolean) => (
@@ -382,10 +391,10 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
                   value: k.name,
                   label: k.name,
                   hint:
-                    k.name === SHOP_CATERER_DEFAULT
+                    k.name === house
                       ? "Our own kitchen"
                       : `${k.count} ${k.count === 1 ? "item" : "items"} on the menu`,
-                  badge: <CatererBadge name={k.name} />,
+                  badge: <CatererBadge name={k.name} ours={k.name === house} />,
                 })),
                 {
                   value: NEW_KITCHEN,

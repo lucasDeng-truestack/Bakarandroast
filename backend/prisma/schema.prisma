@@ -553,6 +553,9 @@ model SystemSettings {
   cateringCancelCutoffDays    Int      @default(3)
   /// Owner inbox for new-request and customer-cancelled emails (Resend).
   cateringNotifyEmail         String?
+  /// Name of our own kitchen on the Bakar & Roast menu. It leads the menu and has no "cooked by"
+  /// tag; renaming it in the admin renames every menu item that uses it.
+  shopHouseKitchen            String   @default("Bakar & Roast")
   /// Default bookings (sets) taken per day. A CateringDay row can override one date.
   cateringDailySets           Int      @default(5)
   /// Whether the daily limit applies. Off = a day takes any number of bookings, unless that day

@@ -8,6 +8,7 @@ import {
   shopAdminListPackages,
   shopAdminDeletePackages,
   shopAdminMovePackages,
+  shopAdminHouseKitchen,
   shopAdminRenameKitchen,
   shopAdminReorderPackages,
   shopAdminUpdatePackage,
@@ -34,10 +35,23 @@ import { useAdminQuery } from "@/components/admin/use-admin-query";
 
 export const PACKAGE_LIST = "/admin/shop-packages";
 
+/**
+ * Our own kitchen's name, as saved in settings (the owner can rename it). `ready` turns true once
+ * it has loaded, or failed, in which case the old default stands in.
+ */
+export function useHouseKitchen() {
+  const q = useAdminQuery((t) => shopAdminHouseKitchen(t), []);
+  return {
+    house: q.data?.name ?? SHOP_CATERER_DEFAULT,
+    ready: q.data !== undefined || !!q.error,
+    setHouse: (name: string) => q.setData(() => ({ name })),
+  };
+}
+
 /** The menu list on this kitchen's tab, with an optional "done" message for it to show. */
 export function menuHref(kitchen: string, done?: { done: string; name: string }): string {
   const q = new URLSearchParams();
-  if (kitchen !== SHOP_CATERER_DEFAULT) q.set("kitchen", kitchen);
+  if (kitchen) q.set("kitchen", kitchen);
   if (done) {
     q.set("done", done.done);
     q.set("name", done.name);
@@ -50,7 +64,7 @@ export function menuHref(kitchen: string, done?: { done: string; name: string })
 export function newItemHref(kind: ShopItemKind, kitchen: string | "new"): string {
   const q = new URLSearchParams();
   if (kind === "ADDON") q.set("kind", "ADDON");
-  if (kitchen !== SHOP_CATERER_DEFAULT) q.set("kitchen", kitchen);
+  if (kitchen) q.set("kitchen", kitchen);
   const qs = q.toString();
   return `${PACKAGE_LIST}/new${qs ? `?${qs}` : ""}`;
 }
@@ -178,14 +192,13 @@ export function ShopPackagesScreen() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState("");
 
-  const all = q.data;
+  const { house, ready: houseReady, setHouse } = useHouseKitchen();
+  const all = houseReady ? q.data : undefined;
   // Kitchens in menu order: ours first, then where each one's first item sits.
-  const kitchens = all
-    ? [SHOP_CATERER_DEFAULT, ...new Set(all.map((p) => p.caterer).filter((c) => c !== SHOP_CATERER_DEFAULT))]
-    : [SHOP_CATERER_DEFAULT];
+  const kitchens = all ? [house, ...new Set(all.map((p) => p.caterer).filter((c) => c !== house))] : [house];
   const asked = params.get("kitchen");
-  const kitchen = asked && kitchens.includes(asked) ? asked : SHOP_CATERER_DEFAULT;
-  const ours = kitchen === SHOP_CATERER_DEFAULT;
+  const kitchen = asked && kitchens.includes(asked) ? asked : house;
+  const ours = kitchen === house;
   const list = all?.filter((p) => p.caterer === kitchen);
   const countOf = (k: string) => all?.filter((p) => p.caterer === k).length;
 
@@ -235,14 +248,16 @@ export function ShopPackagesScreen() {
     const to = (renameTo ?? "").trim();
     if (!to) return setRenameError("Enter the new name.");
     if (to === kitchen) return setRenameTo(null);
-    if (to === SHOP_CATERER_DEFAULT) return setRenameError(`${SHOP_CATERER_DEFAULT} is our own kitchen. Pick another name.`);
+    if (!ours && to === house) return setRenameError(`${house} is our own kitchen. Pick another name.`);
+    if (ours && kitchens.includes(to)) return setRenameError(`${to} is already another kitchen on the menu. Pick another name.`);
     setRenaming(true);
     setRenameError("");
     try {
       const fresh = await run((t) => shopAdminRenameKitchen(t, kitchen, to));
       q.setData(() => fresh);
+      if (ours) setHouse(to);
       setRenameTo(null);
-      const merged = kitchens.includes(to);
+      const merged = !ours && kitchens.includes(to);
       setNotice({
         tone: "ok",
         title: merged ? `Moved everything from ${kitchen} to ${to}.` : `Renamed ${kitchen} to ${to}.`,
@@ -306,7 +321,7 @@ export function ShopPackagesScreen() {
       clearPicks();
       setNotice({ tone: "ok", title: `Moved ${itemsWord(ids.length)} to ${moveTarget}.`, help: "The order page shows them under that kitchen now." });
       // A kitchen with nothing left drops off: go back to ours.
-      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
+      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(house), { scroll: false });
     } catch (err) {
       if (!isSessionGone(err)) setBulkError(describeError(err).title);
     } finally {
@@ -325,7 +340,7 @@ export function ShopPackagesScreen() {
       clearPicks();
       setNotice({ tone: "ok", title: `Deleted ${itemsWord(ids.length)}.`, help: "Past orders keep their own copy of each one." });
       // A kitchen with nothing left drops off: go back to ours.
-      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
+      if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(house), { scroll: false });
     } catch (err) {
       if (!isSessionGone(err)) setBulkError(describeError(err).title);
     } finally {
@@ -436,10 +451,12 @@ export function ShopPackagesScreen() {
         })}
       </div>
 
-      {!ours && all !== undefined && (
+      {all !== undefined && (
         renameTo === null ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-cream-muted">Items cooked by {kitchen}.</span>
+            <span className="text-cream-muted">
+              {ours ? `Our own kitchen. ${kitchen} leads the order page.` : `Items cooked by ${kitchen}.`}
+            </span>
             <button
               type="button"
               onClick={() => {

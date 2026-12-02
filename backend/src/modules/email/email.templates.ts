@@ -382,7 +382,8 @@ export function signInCodeEmail(otp: string, brand: EmailBrand = 'bakar-roast'):
 
 // ─── Bakar & Roast shop orders (owner alerts) ───────────────────────────────
 
-export type ShopOrderWithItems = ShopOrder & { items: ShopOrderItem[] };
+/** `houseKitchen`: our own kitchen's name, whose items get no "(cooked by)" tag. */
+export type ShopOrderWithItems = ShopOrder & { items: ShopOrderItem[]; houseKitchen?: string };
 
 const shopAdminLink = () =>
   `${(process.env.ADMIN_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '')}/admin/shop-orders`;
@@ -400,7 +401,7 @@ function slotText(slot: string): string {
 
 function shopRows(o: ShopOrderWithItems): Row[] {
   const items = o.items
-    .map((i) => `${i.quantity} × ${i.packageName}${i.caterer && i.caterer !== 'Bakar & Roast' ? ` (${i.caterer})` : ''}`)
+    .map((i) => `${i.quantity} × ${i.packageName}${i.caterer && i.caterer !== (o.houseKitchen ?? 'Bakar & Roast') && i.caterer !== 'Bakar & Roast' ? ` (${i.caterer})` : ''}`)
     .join(', ');
   const address =
     o.type === 'DELIVERY'

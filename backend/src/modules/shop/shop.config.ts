@@ -20,15 +20,13 @@ export const SHOP_WHATSAPP_DEFAULT = '601175126433';
  * in the admin editor (pick one already used, or type a new one). Our own kitchen leads the menu;
  * the others follow in the order their first item appears.
  */
-export const SHOP_CATERER_DEFAULT = 'Bakar & Roast';
+export const SHOP_CATERER_DEFAULT = 'Bakar & Roast'; // our kitchen's name until the owner renames it
 export const SHOP_CATERER_MAX_LENGTH = 80;
 
-/** Kitchens in menu order: ours first, then each other one where its first item sits. */
-export function catererOrder(items: { caterer: string }[]): string[] {
+/** Kitchens in menu order: ours (`house`) first, then each other one where its first item sits. */
+export function catererOrder(items: { caterer: string }[], house: string = SHOP_CATERER_DEFAULT): string[] {
   const names = [...new Set(items.map((i) => i.caterer))];
-  return [SHOP_CATERER_DEFAULT, ...names.filter((n) => n !== SHOP_CATERER_DEFAULT)].filter(
-    (n) => n === SHOP_CATERER_DEFAULT || names.includes(n),
-  );
+  return [house, ...names.filter((n) => n !== house)];
 }
 
 /** The area shown for pickup when the owner has not saved the full pickup address. */

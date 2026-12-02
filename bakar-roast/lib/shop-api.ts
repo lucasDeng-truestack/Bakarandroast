@@ -431,6 +431,10 @@ export const shopAdminDeletePackages = (token: string, ids: string[]) =>
   });
 
 /** Rename a kitchen on all its menu items; returns the whole menu. */
+/** Our own kitchen's name. It leads the menu; renaming it (shopAdminRenameKitchen) saves the new one. */
+export const shopAdminHouseKitchen = (token: string) =>
+  api<{ name: string }>("/shop/admin/kitchens/house", { token });
+
 export const shopAdminRenameKitchen = (token: string, from: string, to: string) =>
   api<ShopPackageAdmin[]>("/shop/admin/kitchens/rename", {
     token,

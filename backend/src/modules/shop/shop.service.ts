@@ -128,6 +128,15 @@ export class ShopService {
     private readonly email: EmailService,
   ) {}
 
+  /** Our own kitchen's name (SystemSettings.shopHouseKitchen). */
+  async houseKitchen(): Promise<string> {
+    const row = await this.prisma.systemSettings.findFirst({
+      orderBy: { id: 'asc' },
+      select: { shopHouseKitchen: true },
+    });
+    return row?.shopHouseKitchen ?? SHOP_CATERER_DEFAULT;
+  }
+
   /** The live availability rules. Falls back to defaults when no SystemSettings row exists. */
   private async rules(): Promise<ShopRules> {
     const row = await this.prisma.systemSettings.findFirst({
@@ -207,7 +216,7 @@ export class ShopService {
         kind: p.kind,
         caterer: p.caterer,
       })),
-      caterers: catererOrder(packages),
+      caterers: catererOrder(packages, await this.houseKitchen()),
       pickupArea: SHOP_PICKUP_AREA,
       minDate,
       maxDate,
@@ -366,7 +375,7 @@ export class ShopService {
         });
         if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
         // Owner alert; never blocks or fails the order.
-        void this.email.shopOwnerNewOrder(created);
+        void this.houseKitchen().then((houseKitchen) => this.email.shopOwnerNewOrder({ ...created, houseKitchen }));
         return { reference: created.reference, accessToken: created.accessToken };
       } catch (e) {
         // Reference / accessToken collision: retry with fresh identifiers.
@@ -463,7 +472,11 @@ export class ShopService {
         data: { customerPaidAt: new Date() },
       });
       // Only the tap that recorded it sends the owner alert, so a double tap sends one email.
-      if (count === 1) void this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [] });
+      if (count === 1) {
+        void this.houseKitchen().then((houseKitchen) =>
+          this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [], houseKitchen }),
+        );
+      }
     }
     return this.getPublicOrder(accessToken);
   }
@@ -797,7 +810,7 @@ export class ShopService {
         price,
         active: dto.active ?? true,
         kind: dto.kind ?? 'PACKAGE',
-        caterer: dto.caterer ?? SHOP_CATERER_DEFAULT,
+        caterer: dto.caterer ?? (await this.houseKitchen()),
         sortOrder: (last?.sortOrder ?? -1) + 1,
       },
     });
@@ -860,16 +873,27 @@ export class ShopService {
   }
 
   /**
-   * Rename a kitchen on every menu item that names it (a new name that is already in use merges
-   * the two). Our own kitchen keeps its name: it is the default and leads the menu. Past orders
-   * keep the name they were placed with.
+   * Rename a kitchen on every menu item that names it (a partner renamed to another partner's name
+   * merges the two). Renaming our own kitchen also saves its new name in settings, so it still
+   * leads the menu. Past orders keep the name they were placed with.
    */
   async renameKitchen(dto: RenameShopKitchenDto): Promise<ShopPackageAdmin[]> {
-    if (dto.from === SHOP_CATERER_DEFAULT) {
-      throw new BadRequestException(`${SHOP_CATERER_DEFAULT} is our own kitchen and keeps its name.`);
+    const house = await this.houseKitchen();
+    if (dto.from === house) {
+      if (dto.to === house) return this.listPackages();
+      const taken = await this.prisma.shopPackage.count({ where: { caterer: dto.to } });
+      if (taken > 0) {
+        throw new BadRequestException(`${dto.to} is already another kitchen on the menu. Pick another name.`);
+      }
+      const [, saved] = await this.prisma.$transaction([
+        this.prisma.shopPackage.updateMany({ where: { caterer: house }, data: { caterer: dto.to } }),
+        this.prisma.systemSettings.updateMany({ data: { shopHouseKitchen: dto.to } }),
+      ]);
+      if (saved.count === 0) await this.prisma.systemSettings.create({ data: { shopHouseKitchen: dto.to } });
+      return this.listPackages();
     }
-    if (dto.to === SHOP_CATERER_DEFAULT) {
-      throw new BadRequestException(`${SHOP_CATERER_DEFAULT} is our own kitchen. Pick another name.`);
+    if (dto.to === house) {
+      throw new BadRequestException(`${house} is our own kitchen. Pick another name.`);
     }
     const { count } = await this.prisma.shopPackage.updateMany({
       where: { caterer: dto.from },

@@ -140,6 +140,12 @@ export class ShopAdminController {
     return this.shop.deletePackages(dto);
   }
 
+  /** Our own kitchen's name: it leads the menu and can be renamed like any other. */
+  @Get('kitchens/house')
+  async houseKitchen() {
+    return { name: await this.shop.houseKitchen() };
+  }
+
   /** Rename a kitchen on all its menu items. Declared before packages/:id on purpose. */
   @Post('kitchens/rename')
   @HttpCode(200)

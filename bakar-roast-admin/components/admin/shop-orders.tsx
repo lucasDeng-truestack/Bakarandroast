@@ -6,6 +6,7 @@ import {
   shopAdminCancel,
   shopAdminListOrders,
   shopAdminMarkPayment,
+  SHOP_CATERER_DEFAULT,
   type ShopOrderAdmin,
   type ShopOrderStatus,
 } from "@/lib/shop-api";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { AdminPage, LoadError } from "@/components/admin/admin-page";
 import { useAdmin } from "@/components/admin/admin-context";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
+import { useHouseKitchen } from "@/components/admin/shop-packages";
 
 type Tab = "AWAITING_PAYMENT" | "CONFIRMED";
 const TABS: { key: Tab; label: string }[] = [
@@ -49,7 +51,13 @@ const STATUS_LABEL: Record<ShopOrderStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () => void }) {
+/**
+ * Whether an order line is from our own kitchen (no "cooked by" tag). Orders keep the kitchen
+ * name they were placed with, so the name from before any rename counts too.
+ */
+const isOurs = (caterer: string, house: string) => caterer === house || caterer === SHOP_CATERER_DEFAULT;
+
+function OrderCard({ order, house, onChanged }: { order: ShopOrderAdmin; house: string; onChanged: () => void }) {
   const { run } = useAdmin();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -104,7 +112,7 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
           {order.items.map((i) => (
             <li key={i.packageKey}>
               {i.quantity}× {i.packageName}
-              {i.caterer && i.caterer !== "Bakar & Roast" && <span className="text-cream-faint"> · {i.caterer}</span>}
+              {i.caterer && !isOurs(i.caterer, house) && <span className="text-cream-faint"> · {i.caterer}</span>}
             </li>
           ))}
         </ul>
@@ -182,6 +190,7 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
 
 export function ShopOrdersScreen() {
   const [tab, setTab] = useState<Tab>("AWAITING_PAYMENT");
+  const { house } = useHouseKitchen();
   // Both lists load up front, so switching tabs shows orders straight away. A switch then
   // refreshes that tab quietly in the background (the list stays on screen meanwhile).
   const awaiting = useAdminQuery((token) => shopAdminListOrders(token, "AWAITING_PAYMENT"), []);
@@ -268,7 +277,7 @@ export function ShopOrdersScreen() {
                       <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
                       <span>
                         {it.name}
-                        {it.caterer && it.caterer !== "Bakar & Roast" && (
+                        {it.caterer && !isOurs(it.caterer, house) && (
                           <span className="text-cream-faint"> · {it.caterer}</span>
                         )}
                       </span>
@@ -277,7 +286,7 @@ export function ShopOrdersScreen() {
                 </ul>
               </div>
               {day.orders.map((o) => (
-                <OrderCard key={o.id} order={o} onChanged={reloadBoth} />
+                <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} />
               ))}
             </section>
           ))}
@@ -288,7 +297,7 @@ export function ShopOrdersScreen() {
           {[...data]
             .sort((a, b) => Number(!!b.customerPaidAt && b.status === "AWAITING_PAYMENT") - Number(!!a.customerPaidAt && a.status === "AWAITING_PAYMENT"))
             .map((o) => (
-              <OrderCard key={o.id} order={o} onChanged={reloadBoth} />
+              <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} />
             ))}
         </div>
       )}
