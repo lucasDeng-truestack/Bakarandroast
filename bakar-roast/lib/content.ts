@@ -50,8 +50,8 @@ export const bookCta = { label: "Order Now", href: "/order" };
 export const footerColumns: {
   title: string;
   /**
-   * `whatsapp`: the footer shows the business number beside a WhatsApp icon.
-   * `social`: shown as an icon only (the label becomes its accessible name).
+   * `whatsapp`: the footer shows a WhatsApp icon, "WhatsApp" and the business number.
+   * `social`: the footer shows the network's icon, its name, and this label (the account name).
    */
   links: { label: string; href: string; external?: boolean; whatsapp?: boolean; social?: "instagram" }[];
 }[] = [
@@ -73,7 +73,7 @@ export const footerColumns: {
         href: waLink("Hi Bakar & Roast, I've got a question."),
         external: true,
       },
-      { label: "Bakar & Roast on Instagram", href: brand.instagramUrl, external: true, social: "instagram" },
+      { label: "Bakar & Roast", href: brand.instagramUrl, external: true, social: "instagram" },
     ],
   },
 ];
@@ -631,4 +631,30 @@ export const adminCopy = {
   capped: "Showing the latest 200 requests.",
   waMessage: (name: string, reference: string, date: string) =>
     `Hi ${name}, this is Bakar & Roast about your booking ${reference} for ${date}.`,
+};
+
+/**
+ * The "Before you order" card, shown when a customer taps Checkout: what goes into the food
+ * (the chicken, what it is cooked with, and so on). They read it, then continue to their details.
+ *
+ * DRAFT: the owner is still writing this. While `ready` is false the card shows only on a local
+ * dev server, never on the live site. Replace the sections below, then set `ready: true`.
+ */
+export const beforeYouOrder: {
+  ready: boolean;
+  title: string;
+  intro: string;
+  sections: { heading: string; body: string }[];
+  confirm: string;
+} = {
+  ready: false,
+  title: "Before you order",
+  intro: "A quick look at what goes into your food.",
+  sections: [
+    { heading: "Our chicken", body: "[Placeholder] Where the chicken comes from, its size, and that it is halal." },
+    { heading: "How we cook it", body: "[Placeholder] Charcoal and smoke, the marinade, and how long it takes." },
+    { heading: "What is in it", body: "[Placeholder] Main ingredients, and common allergens such as nuts, dairy or gluten." },
+    { heading: "Partner kitchens", body: "[Placeholder] Pasta and salads by Brunch Club, cakes by Quinnery, made in their own kitchens." },
+  ],
+  confirm: "Got it, continue",
 };

@@ -85,36 +85,34 @@ export function Footer({ whatsappDisplay }: { whatsappDisplay: string }) {
           {footerColumns.map((col) => (
             <div key={col.title}>
               <h2 className="type-eyebrow mb-3 mt-0 text-cream-faint">{col.title}</h2>
-              <ul className="m-0 flex list-none flex-wrap gap-x-2 p-0 [&>li:not(.social)]:basis-full">
+              <ul className="m-0 grid list-none gap-1 p-0">
                 {col.links.map((link) => (
-                  <li key={link.label} className={link.social ? "social" : undefined}>
-                    {link.social ? (
+                  <li key={link.label}>
+                    {link.social || link.whatsapp ? (
+                      // Icon, then the channel and its name: "WhatsApp / +60 …", "Instagram / Bakar & Roast".
                       <a
                         href={link.href}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={link.label}
-                        title={link.label}
-                        className="mt-1 grid h-11 w-11 place-items-center rounded-full text-cream shadow-[inset_0_0_0_1px_theme(colors.cream.faint)] transition-colors hover:text-ember hover:shadow-[inset_0_0_0_1px_theme(colors.ember.DEFAULT)]"
+                        aria-label={link.whatsapp ? `WhatsApp ${whatsappDisplay}` : `${link.label} on Instagram`}
+                        className="group inline-flex min-h-11 items-center gap-3 py-1 text-cream no-underline"
                       >
-                        <Instagram aria-hidden size={20} strokeWidth={1.75} />
+                        <span className="grid h-10 w-10 flex-none place-items-center rounded-full text-cream shadow-[inset_0_0_0_1px_theme(colors.cream.faint)] transition-colors group-hover:text-ember group-hover:shadow-[inset_0_0_0_1px_theme(colors.ember.DEFAULT)]">
+                          {link.whatsapp ? <WhatsAppIcon /> : <Instagram aria-hidden size={20} strokeWidth={1.75} />}
+                        </span>
+                        <span className="grid leading-tight">
+                          <span className="text-[13px] text-cream-faint">{link.whatsapp ? "WhatsApp" : "Instagram"}</span>
+                          <span className="font-semibold group-hover:text-ember">{link.whatsapp ? number : link.label}</span>
+                        </span>
                       </a>
                     ) : link.external ? (
                       <a
                         href={link.href}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={link.whatsapp ? `${link.label} ${whatsappDisplay}` : undefined}
                         className="inline-flex min-h-11 items-center gap-2.5 text-cream no-underline hover:text-ember"
                       >
-                        {link.whatsapp ? (
-                          <>
-                            <WhatsAppIcon />
-                            {number}
-                          </>
-                        ) : (
-                          link.label
-                        )}
+                        {link.label}
                       </a>
                     ) : (
                       <Link href={link.href} className="inline-flex min-h-11 items-center text-cream no-underline hover:text-ember">

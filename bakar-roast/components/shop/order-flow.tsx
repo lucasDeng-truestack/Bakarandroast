@@ -13,7 +13,7 @@ import { Container } from "@/components/ui/band";
 import { PhotoSlot } from "@/components/ui/photo-slot";
 import { Modal } from "@/components/shop/modal";
 import Link from "next/link";
-import { accountCopy } from "@/lib/content";
+import { accountCopy, beforeYouOrder } from "@/lib/content";
 import { useCustomer } from "@/components/account/use-customer";
 import { OrderSteps } from "@/components/shop/order-steps";
 import { TreeMark } from "@/components/festive";
@@ -179,6 +179,10 @@ export function OrderFlow({
   // Delivery or pickup is the last question at checkout, just before payment.
   const [methodChosen, setMethodChosen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
+  // "Before you order": open, and read on this visit (so going back and forth does not repeat it).
+  const showNotes = beforeYouOrder.ready || process.env.NODE_ENV !== "production";
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesRead, setNotesRead] = useState(false);
   const [addr, setAddr] = useState({ line1: "", line2: "", city: "", state: "Selangor", postcode: "" });
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -372,7 +376,8 @@ export function OrderFlow({
     return e;
   }
 
-  /** From the menu to checkout. Needs something in the order. */
+  /** From the menu to checkout. Needs something in the order. The "Before you order" card shows
+   * first, once per visit, when it is switched on (always on a local dev server, for review). */
   function goCheckout() {
     setSubmitError(null);
     if (cart.length === 0) {
@@ -380,6 +385,10 @@ export function OrderFlow({
       return;
     }
     setErrors({});
+    if (showNotes && !notesRead) {
+      setNotesOpen(true);
+      return;
+    }
     setView("checkout");
   }
 
@@ -936,6 +945,40 @@ export function OrderFlow({
         </div>
       )}
 
+
+      <Modal
+        open={notesOpen}
+        onClose={() => setNotesOpen(false)}
+        eyebrow={beforeYouOrder.ready ? undefined : "Draft, only shown while testing"}
+        title={beforeYouOrder.title}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Button variant="ghost" size="sm" onClick={() => setNotesOpen(false)}>
+              Back to the menu
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setNotesRead(true);
+                setNotesOpen(false);
+                setView("checkout");
+              }}
+            >
+              {beforeYouOrder.confirm}
+            </Button>
+          </div>
+        }
+      >
+        <div className="grid gap-5">
+          <p className="m-0 text-cream-muted">{beforeYouOrder.intro}</p>
+          {beforeYouOrder.sections.map((sec) => (
+            <section key={sec.heading} className="grid gap-1">
+              <h3 className="m-0 text-lg font-semibold text-cream">{sec.heading}</h3>
+              <p className="m-0 whitespace-pre-line text-cream-muted">{sec.body}</p>
+            </section>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         open={!!detail}
