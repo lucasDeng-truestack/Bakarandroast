@@ -1,4 +1,5 @@
 import {
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -93,4 +94,11 @@ export class UpdateShopSettingsDto {
   @IsString()
   @MaxLength(300)
   shopPickupAddress?: string;
+
+  /** Where new-order and "payment made" emails go (any inbox, e.g. a personal one). Empty clears it. */
+  @IsOptional()
+  @ValidateIf((o: UpdateShopSettingsDto) => o.shopNotifyEmail !== '')
+  @IsEmail({}, { message: 'Enter a full email address, like name@gmail.com.' })
+  @MaxLength(160)
+  shopNotifyEmail?: string;
 }

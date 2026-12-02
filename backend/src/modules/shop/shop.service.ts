@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { randomBytes, randomInt } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
 import { nameCustomerFromOrder } from '../../common/customer-name';
 import { addDays, fromDateOnly, klToday, toDateOnly } from '../catering/catering.dates';
 import {
@@ -119,7 +120,10 @@ const include = { items: true, receipts: true } as const;
 export class ShopService {
   private readonly logger = new Logger(ShopService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly email: EmailService,
+  ) {}
 
   /** The live availability rules. Falls back to defaults when no SystemSettings row exists. */
   private async rules(): Promise<ShopRules> {
@@ -355,8 +359,11 @@ export class ShopService {
             amountDue,
             items: { create: itemRows },
           },
+          include: { items: true },
         });
         if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
+        // Owner alert; never blocks or fails the order.
+        void this.email.shopOwnerNewOrder(created);
         return { reference: created.reference, accessToken: created.accessToken };
       } catch (e) {
         // Reference / accessToken collision: retry with fresh identifiers.
@@ -448,10 +455,12 @@ export class ShopService {
       throw new ConflictException('This order was cancelled.');
     }
     if (!order.customerPaidAt && order.status === 'AWAITING_PAYMENT') {
-      await this.prisma.shopOrder.updateMany({
+      const { count } = await this.prisma.shopOrder.updateMany({
         where: { id: order.id, customerPaidAt: null },
         data: { customerPaidAt: new Date() },
       });
+      // Only the tap that recorded it sends the owner alert, so a double tap sends one email.
+      if (count === 1) void this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [] });
     }
     return this.getPublicOrder(accessToken);
   }

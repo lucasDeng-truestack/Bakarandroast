@@ -29,6 +29,7 @@ type Draft = {
   qrUrl: string;
   whatsapp: string;
   pickupAddress: string;
+  notifyEmail: string;
 };
 
 /** "601175126433" or "+601175126433" -> "+60 11-7512 6433", as the customer site shows it. */
@@ -46,6 +47,7 @@ const toDraft = (s: ShopContactSettings): Draft => ({
   qrUrl: s.cateringPaymentQrUrl ?? "",
   whatsapp: s.shopWhatsappNumber ? `+${s.shopWhatsappNumber}` : "",
   pickupAddress: s.shopPickupAddress ?? "",
+  notifyEmail: s.cateringNotifyEmail ?? "",
 });
 
 const same = (a: Draft, b: Draft) =>
@@ -80,6 +82,7 @@ export function ShopSettingsForm({
   const [d, setD] = useState(base);
   const [notice, setNotice] = useState<Notice>(null);
   const [phoneError, setPhoneError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [saving, setSaving] = useState(false);
   const dirty = !same(d, base);
@@ -91,6 +94,7 @@ export function ShopSettingsForm({
     setD((cur) => ({ ...cur, ...patch }));
     setNotice(null);
     if ("whatsapp" in patch) setPhoneError("");
+    if ("notifyEmail" in patch) setEmailError("");
   };
 
   const onQr = async (file: File) => {
@@ -113,6 +117,12 @@ export function ShopSettingsForm({
       requestAnimationFrame(() => document.getElementById("pay-whatsapp")?.focus());
       return;
     }
+    if (d.notifyEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.notifyEmail.trim())) {
+      setEmailError("Enter a full email address, like name@gmail.com.");
+      onSection("contact");
+      requestAnimationFrame(() => document.getElementById("pay-notify-email")?.focus());
+      return;
+    }
     setSaving(true);
     setNotice(null);
     try {
@@ -124,6 +134,7 @@ export function ShopSettingsForm({
           shopPaymentQrUrl: d.qrUrl.trim(),
           shopWhatsappNumber: d.whatsapp.trim(),
           shopPickupAddress: d.pickupAddress.trim(),
+          shopNotifyEmail: d.notifyEmail.trim(),
         }),
       );
       // Read back what was stored, so the number shows in its saved form.
@@ -261,6 +272,24 @@ export function ShopSettingsForm({
               className="max-w-[320px]"
             />
           </Block>
+
+          <Block title="Order emails">
+            <Field
+              id="pay-notify-email"
+              size="sm"
+              type="email"
+              label="Email new orders to"
+              optional
+              placeholder="you@gmail.com"
+              autoComplete="email"
+              maxLength={160}
+              help="Any inbox, your personal one too. It gets an email when an order comes in, and another when the customer taps Payment made so you can check your bank and confirm it."
+              value={d.notifyEmail}
+              error={emailError}
+              onChange={(e) => set({ notifyEmail: e.target.value })}
+              className="max-w-[420px]"
+            />
+          </Block>
         </div>
 
         <SettingsRail
@@ -272,6 +301,7 @@ export function ShopSettingsForm({
             railRow("QR", base.qrUrl.trim() ? "Uploaded" : "", "None"),
             railRow("WhatsApp", showPhone(base.whatsapp), "Built-in number"),
             railRow("Pickup address", base.pickupAddress, "Area only"),
+            railRow("Order emails", base.notifyEmail, "Not sent"),
           ]}
           note="What customers see now. It updates after you save."
         />
@@ -298,6 +328,7 @@ export function ShopSettingsForm({
             setD(base);
             setNotice(null);
             setPhoneError("");
+            setEmailError("");
             setUploadError("");
           }}
         >

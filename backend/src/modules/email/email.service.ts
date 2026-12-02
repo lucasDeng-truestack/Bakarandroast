@@ -12,8 +12,12 @@ import {
   ownerCustomerCancelledEmail,
   ownerNewRequestEmail,
   ownerReceiptUploadedEmail,
+  shopOwnerNewOrderEmail,
+  shopOwnerPaymentMadeEmail,
   signInCodeEmail,
   type EmailBrand,
+  type EmailContent as Content,
+  type ShopOrderWithItems,
 } from './email.templates';
 
 type Builder = (b: CateringBooking, site: string) => EmailContent;
@@ -73,6 +77,39 @@ export class EmailService {
       booking,
       ownerCustomerCancelledEmail,
     );
+  }
+
+  /** Shop owner alert: a new order on /order. Only sent when the owner saved an alert address. */
+  shopOwnerNewOrder(order: ShopOrderWithItems): Promise<void> {
+    return this.toShopOwner('shopOwnerNewOrder', order, shopOwnerNewOrderEmail(order));
+  }
+
+  /** Shop owner alert: the customer tapped "Payment made". */
+  shopOwnerPaymentMade(order: ShopOrderWithItems): Promise<void> {
+    return this.toShopOwner('shopOwnerPaymentMade', order, shopOwnerPaymentMadeEmail(order));
+  }
+
+  private async toShopOwner(kind: string, order: ShopOrderWithItems, content: Content): Promise<void> {
+    const ctx = `[${kind} ${order.reference}]`;
+    try {
+      if (!this.resend) {
+        this.logger.log(`Email skipped (not configured) ${ctx}`);
+        return;
+      }
+      const row = await this.prisma.systemSettings.findFirst({
+        orderBy: { id: 'asc' },
+        select: { cateringNotifyEmail: true },
+      });
+      const to = row?.cateringNotifyEmail?.trim();
+      if (!to) {
+        this.logger.log(`Email skipped (no order alert address saved) ${ctx}`);
+        return;
+      }
+      const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
+      if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
+    } catch (err) {
+      this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   /** Better Auth email OTP. The code is only ever logged outside production with no Resend key. */

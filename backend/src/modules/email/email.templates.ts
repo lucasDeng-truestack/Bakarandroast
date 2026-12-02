@@ -1,4 +1,4 @@
-import { CateringBooking } from '@prisma/client';
+import { CateringBooking, ShopOrder, ShopOrderItem } from '@prisma/client';
 import { SHOP_WHATSAPP_DEFAULT } from '../shop/shop.config';
 
 export interface EmailContent {
@@ -377,5 +377,70 @@ export function signInCodeEmail(otp: string, brand: EmailBrand = 'bakar-roast'):
       'This code expires in 5 minutes. If you did not ask for it, ignore this email.',
       'This code expires in 5 minutes. If you did not ask for it, ignore this email.',
     ),
+  ]);
+}
+
+// ─── Bakar & Roast shop orders (owner alerts) ───────────────────────────────
+
+export type ShopOrderWithItems = ShopOrder & { items: ShopOrderItem[] };
+
+const shopAdminLink = () =>
+  `${(process.env.ADMIN_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '')}/admin/shop-orders`;
+
+/** "12:00-13:00" -> "12pm – 1pm". */
+function slotText(slot: string): string {
+  const t = (hhmm: string) => {
+    const h = parseInt(hhmm.slice(0, 2), 10);
+    const m = hhmm.slice(3, 5);
+    return `${h % 12 === 0 ? 12 : h % 12}${m && m !== '00' ? `:${m}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  };
+  const [a, z] = slot.split('-');
+  return a && z ? `${t(a)} – ${t(z)}` : slot;
+}
+
+function shopRows(o: ShopOrderWithItems): Row[] {
+  const items = o.items
+    .map((i) => `${i.quantity} × ${i.packageName}${i.caterer && i.caterer !== 'Bakar & Roast' ? ` (${i.caterer})` : ''}`)
+    .join(', ');
+  const address =
+    o.type === 'DELIVERY'
+      ? [o.addressLine1, o.addressLine2, [o.postcode, o.city].filter(Boolean).join(' '), o.state].filter(Boolean).join(', ')
+      : null;
+  return [
+    ['Reference', o.reference],
+    ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
+    ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
+    ['Address', address],
+    ['Notes', o.deliveryNotes],
+    ['Items', items],
+    ['Total', `RM ${o.total.toFixed(2)}`],
+    [o.paymentChoice === 'FULL' ? 'To pay (in full)' : 'To pay now (half)', `RM ${o.amountDue.toFixed(2)}`],
+    ['Customer', o.customerName],
+    ['Phone', o.customerPhone],
+    ['Email', o.customerEmail],
+  ];
+}
+
+/** Owner: a new order was placed on /order. It waits for payment. */
+export function shopOwnerNewOrderEmail(o: ShopOrderWithItems): EmailContent {
+  return build(`New order ${o.reference} for ${shortEventDate(o.fulfilmentDate)}`, [
+    para(
+      `<strong>${escapeHtml(o.customerName)}</strong> placed an order. It is waiting for payment. You will get another email when they tap Payment made.`,
+      `${o.customerName} placed an order. It is waiting for payment. You will get another email when they tap Payment made.`,
+    ),
+    summary(shopRows(o)),
+    cta(shopAdminLink(), 'Open orders'),
+  ]);
+}
+
+/** Owner: the customer says they have paid. The owner checks the bank, then confirms. */
+export function shopOwnerPaymentMadeEmail(o: ShopOrderWithItems): EmailContent {
+  return build(`Payment made: ${o.reference}, please confirm`, [
+    para(
+      `<strong>${escapeHtml(o.customerName)}</strong> says they have paid <strong>RM ${escapeHtml(o.amountDue.toFixed(2))}</strong> for ${escapeHtml(o.reference)}. Check it is in your bank, then confirm the payment in the admin.`,
+      `${o.customerName} says they have paid RM ${o.amountDue.toFixed(2)} for ${o.reference}. Check it is in your bank, then confirm the payment in the admin.`,
+    ),
+    summary(shopRows(o)),
+    cta(shopAdminLink(), 'Confirm payment'),
   ]);
 }
