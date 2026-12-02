@@ -11,7 +11,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { nameCustomerFromOrder } from '../../common/customer-name';
 import { addDays, fromDateOnly, klToday, toDateOnly } from '../catering/catering.dates';
 import {
-  SHOP_CATERERS,
+  SHOP_CATERER_DEFAULT,
+  catererOrder,
   SHOP_MAX_RECEIPTS,
   SHOP_PACKAGES_MAX,
   SHOP_PICKUP_AREA,
@@ -199,7 +200,7 @@ export class ShopService {
         kind: p.kind,
         caterer: p.caterer,
       })),
-      caterers: [...SHOP_CATERERS],
+      caterers: catererOrder(packages),
       pickupArea: SHOP_PICKUP_AREA,
       minDate,
       maxDate,
@@ -771,7 +772,7 @@ export class ShopService {
         price,
         active: dto.active ?? true,
         kind: dto.kind ?? 'PACKAGE',
-        caterer: dto.caterer ?? SHOP_CATERERS[0],
+        caterer: dto.caterer ?? SHOP_CATERER_DEFAULT,
         sortOrder: (last?.sortOrder ?? -1) + 1,
       },
     });

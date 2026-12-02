@@ -10,7 +10,7 @@ import {
   shopAdminDeletePackage,
   shopAdminListPackages,
   shopAdminUpdatePackage,
-  SHOP_CATERERS,
+  SHOP_CATERER_DEFAULT,
   type ShopItemKind,
   type ShopPackageAdmin,
   type ShopPackageInput,
@@ -52,7 +52,7 @@ type Draft = {
   caterer: string;
 };
 
-type Errors = { name?: string; price?: string; includes?: string };
+type Errors = { name?: string; price?: string; includes?: string; caterer?: string };
 
 const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE"): Draft => ({
   name: p?.name ?? "",
@@ -63,7 +63,7 @@ const toDraft = (p?: ShopPackageAdmin, kind: ShopItemKind = "PACKAGE"): Draft =>
   images: p?.images ?? [],
   active: p?.active ?? true,
   kind: p?.kind ?? kind,
-  caterer: p?.caterer ?? SHOP_CATERERS[0],
+  caterer: p?.caterer ?? SHOP_CATERER_DEFAULT,
 });
 
 const includeLines = (text: string) =>
@@ -77,6 +77,8 @@ function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } 
   const errors: Errors = {};
   const name = d.name.trim();
   if (!name) errors.name = d.kind === "ADDON" ? "Give the add-on a name." : "Give the package a name.";
+  if (!d.caterer.trim()) errors.caterer = "Enter who cooks it.";
+  else if (d.caterer.trim().length > 80) errors.caterer = "Keep the kitchen name under 80 characters.";
   const cents = moneyCents(d.price);
   if (cents === null) errors.price = "Enter the price in ringgit, like 88 or 88.50.";
   else if (cents <= 0) errors.price = "The price must be more than RM 0.";
@@ -97,7 +99,7 @@ function validate(d: Draft): { errors: Errors; input: ShopPackageInput | null } 
       images: d.images,
       active: d.active,
       kind: d.kind,
-      caterer: d.caterer,
+      caterer: d.caterer.trim(),
     },
   };
 }
@@ -150,20 +152,19 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
       </div>
     );
   }
-  return <Editor key={pkg?.id ?? "new"} pkg={pkg} />;
+  // Every kitchen already on the menu, with how many items each cooks. Ours always leads.
+  const counts = new Map<string, number>([[SHOP_CATERER_DEFAULT, 0]]);
+  for (const p of q.data) counts.set(p.caterer, (counts.get(p.caterer) ?? 0) + 1);
+  const kitchens = [...counts].map(([name, count]) => ({ name, count }));
+  return <Editor key={pkg?.id ?? "new"} pkg={pkg} kitchens={kitchens} />;
 }
 
 /** The two kinds of menu item, as a pair of buttons. */
-const CATERER_HINT: Record<string, string> = {
-  "Bakar & Roast": "Our own kitchen",
-  "Pasta & Salads by Brunch Club": "Partner kitchen",
-  "Cakes by Quinnery": "Partner bakery",
-};
-const CATERER_TONE = ["bg-[rgb(200_80_30)]", "bg-[rgb(40_110_70)]", "bg-[rgb(190_90_130)]"];
+const CATERER_TONE = ["bg-[rgb(200_80_30)]", "bg-[rgb(40_110_70)]", "bg-[rgb(190_90_130)]", "bg-[rgb(60_100_170)]", "bg-[rgb(150_110_40)]", "bg-[rgb(110_80_160)]"];
 
-/** A round initials mark for a kitchen, coloured by its place in the list. */
+/** A round initials mark for a kitchen, its colour fixed by its name. */
 function CatererBadge({ name }: { name: string }) {
-  const i = Math.max(0, (SHOP_CATERERS as readonly string[]).indexOf(name));
+  const i = name === SHOP_CATERER_DEFAULT ? 0 : 1 + ([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % (CATERER_TONE.length - 1));
   // "Cakes by Quinnery" -> the kitchen's own name, "Quinnery".
   const initials = (name.split(/\s+by\s+/i).pop() ?? name)
     .split(/[\s&]+/)
@@ -215,7 +216,9 @@ function KindSwitch({ value, onChange }: { value: ShopItemKind; onChange: (k: Sh
  * Create or edit one package. Explicit Save: validate, show field errors, then send. Photos
  * upload as they are picked and are saved with the package; the first one is the cover.
  */
-function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
+const NEW_KITCHEN = "__new__";
+
+function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: string; count: number }[] }) {
   const { run } = useAdmin();
   const { upload, uploading } = useUpload();
   // "Add an add-on" on the list opens /new?kind=ADDON.
@@ -232,12 +235,14 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
   const dirty = comparable(d) !== comparable(base);
   const { leaveTo, setLeaveTo, leave } = useLeaveGuard(dirty);
   const name = pkg?.name ?? "this new package";
+  // Typing a kitchen that is not on the menu yet.
+  const [newKitchen, setNewKitchen] = useState(false);
 
   const set = (patch: Partial<Draft>) => {
     setD((cur) => ({ ...cur, ...patch }));
     setNotice(null);
     // An edited field drops its own error; the rest wait for the next Save.
-    const cleared = (["name", "price", "includes"] as const).filter((k) => k in patch && errors[k]);
+    const cleared = (["name", "price", "includes", "caterer"] as const).filter((k) => k in patch && errors[k]);
     if (cleared.length) setErrors((cur) => ({ ...cur, ...Object.fromEntries(cleared.map((k) => [k, undefined])) }));
   };
 
@@ -268,7 +273,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
     setErrors(errs);
     if (!input) {
       setNotice({ title: "Check the fields marked below.", help: "Nothing was saved yet." });
-      const first = errs.name ? "pkg-name" : errs.price ? "pkg-price" : errs.includes ? "pkg-includes" : null;
+      const first = errs.caterer ? "pkg-caterer" : errs.name ? "pkg-name" : errs.price ? "pkg-price" : errs.includes ? "pkg-includes" : null;
       if (first) document.getElementById(first)?.focus();
       return;
     }
@@ -354,11 +359,55 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
             <SelectMenu
               label="Cooked by"
               help="The order page groups the menu by who cooks it."
-              value={d.caterer}
-              onChange={(caterer) => set({ caterer })}
-              options={SHOP_CATERERS.map((c) => ({ value: c, label: c, hint: CATERER_HINT[c], badge: <CatererBadge name={c} /> }))}
+              value={newKitchen ? NEW_KITCHEN : d.caterer}
+              onChange={(v) => {
+                if (v === NEW_KITCHEN) {
+                  setNewKitchen(true);
+                  set({ caterer: "" });
+                  requestAnimationFrame(() => document.getElementById("pkg-caterer")?.focus());
+                } else {
+                  setNewKitchen(false);
+                  set({ caterer: v });
+                }
+              }}
+              options={[
+                ...kitchens.map((k) => ({
+                  value: k.name,
+                  label: k.name,
+                  hint:
+                    k.name === SHOP_CATERER_DEFAULT
+                      ? "Our own kitchen"
+                      : `${k.count} ${k.count === 1 ? "item" : "items"} on the menu`,
+                  badge: <CatererBadge name={k.name} />,
+                })),
+                {
+                  value: NEW_KITCHEN,
+                  label: "Add a new kitchen",
+                  hint: "A caterer or bakery we sell for",
+                  badge: (
+                    <span aria-hidden className="grid size-8 flex-none place-items-center rounded-full border border-dashed border-cream-muted text-cream-muted">
+                      <Plus size={16} />
+                    </span>
+                  ),
+                },
+              ]}
               className="max-w-[420px]"
             />
+            {newKitchen && (
+              <Field
+                id="pkg-caterer"
+                size="sm"
+                label="Kitchen name"
+                placeholder="Cakes by Quinnery"
+                autoComplete="off"
+                maxLength={80}
+                help="Shown as a heading on the order page. Once saved, it is in this list for other items."
+                value={d.caterer}
+                error={errors.caterer}
+                onChange={(e) => set({ caterer: e.target.value })}
+                className="max-w-[420px]"
+              />
+            )}
           </Block>
 
           <Block title="Details">

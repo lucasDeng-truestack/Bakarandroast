@@ -21,7 +21,7 @@ export interface ShopPackagePublic {
   /** Decimal string, e.g. "88.00". */
   price: string;
   kind: ShopItemKind;
-  /** Who cooks it, one of the config's `caterers`. */
+  /** Who cooks it (free text, set in the admin). */
   caterer: string;
 }
 
@@ -387,8 +387,8 @@ export interface ShopPackageInput {
   caterer: string;
 }
 
-/** Who can cook a menu item, in menu order. Mirrors SHOP_CATERERS on the server. */
-export const SHOP_CATERERS = ["Bakar & Roast", "Pasta & Salads by Brunch Club", "Cakes by Quinnery"] as const;
+/** Our own kitchen: the default "cooked by", and first on the menu. Other kitchens are any name the owner types. */
+export const SHOP_CATERER_DEFAULT = "Bakar & Roast";
 
 export const shopAdminListPackages = (token: string) =>
   api<ShopPackageAdmin[]>("/shop/admin/packages", { token });

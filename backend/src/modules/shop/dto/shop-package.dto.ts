@@ -12,7 +12,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { SHOP_CATERERS, SHOP_PACKAGE_MAX_IMAGES, SHOP_PACKAGE_MAX_INCLUDES } from '../shop.config';
+import { SHOP_CATERER_MAX_LENGTH, SHOP_PACKAGE_MAX_IMAGES, SHOP_PACKAGE_MAX_INCLUDES } from '../shop.config';
 
 const KINDS = ['PACKAGE', 'ADDON'] as const;
 
@@ -82,7 +82,10 @@ export class CreateShopPackageDto {
   kind?: (typeof KINDS)[number];
 
   @ValidateIf(given)
-  @IsIn(SHOP_CATERERS as unknown as string[], { message: 'Choose who cooks it.' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Enter who cooks it.' })
+  @MaxLength(SHOP_CATERER_MAX_LENGTH, { message: `Keep the kitchen name under ${SHOP_CATERER_MAX_LENGTH} characters.` })
   caterer?: string;
 }
 
@@ -139,7 +142,10 @@ export class UpdateShopPackageDto {
   kind?: (typeof KINDS)[number];
 
   @ValidateIf(given)
-  @IsIn(SHOP_CATERERS as unknown as string[], { message: 'Choose who cooks it.' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Enter who cooks it.' })
+  @MaxLength(SHOP_CATERER_MAX_LENGTH, { message: `Keep the kitchen name under ${SHOP_CATERER_MAX_LENGTH} characters.` })
   caterer?: string;
 }
 

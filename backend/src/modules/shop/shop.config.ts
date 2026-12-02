@@ -16,15 +16,20 @@ export const SHOP_PACKAGES_MAX = 50;
 export const SHOP_WHATSAPP_DEFAULT = '601175126433';
 
 /**
- * Who cooks what on the /order menu. Every package and add-on names one, and the menu groups by
- * them in this order. Add a caterer here (no migration needed: the column is plain text).
+ * Who cooks what on the /order menu. Every package and add-on names its kitchen as free text, set
+ * in the admin editor (pick one already used, or type a new one). Our own kitchen leads the menu;
+ * the others follow in the order their first item appears.
  */
-export const SHOP_CATERERS = [
-  'Bakar & Roast',
-  'Pasta & Salads by Brunch Club',
-  'Cakes by Quinnery',
-] as const;
-export const SHOP_CATERER_DEFAULT = SHOP_CATERERS[0];
+export const SHOP_CATERER_DEFAULT = 'Bakar & Roast';
+export const SHOP_CATERER_MAX_LENGTH = 80;
+
+/** Kitchens in menu order: ours first, then each other one where its first item sits. */
+export function catererOrder(items: { caterer: string }[]): string[] {
+  const names = [...new Set(items.map((i) => i.caterer))];
+  return [SHOP_CATERER_DEFAULT, ...names.filter((n) => n !== SHOP_CATERER_DEFAULT)].filter(
+    (n) => n === SHOP_CATERER_DEFAULT || names.includes(n),
+  );
+}
 
 /** The area shown for pickup when the owner has not saved the full pickup address. */
 export const SHOP_PICKUP_AREA = 'Taman SEA, Petaling Jaya';
