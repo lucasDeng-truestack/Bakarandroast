@@ -34,6 +34,8 @@ import { MenuPhoto } from "@/components/admin/bun-theory/menu-photo";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 
 export const PACKAGE_LIST = "/admin/shop-packages";
+/** The Kitchens page: every kitchen, with rename. */
+export const KITCHEN_LIST = `${PACKAGE_LIST}/kitchens`;
 
 /**
  * Our own kitchen's name, as saved in settings (the owner can rename it). `ready` turns true once
@@ -175,10 +177,6 @@ export function ShopPackagesScreen() {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>(() => doneNotice(params.get("done"), params.get("name") ?? "the item"));
   const [busy, setBusy] = useState<string | null>(null);
-  // Renaming the kitchen on the open tab: the name as typed, or null when not renaming.
-  const [renameTo, setRenameTo] = useState<string | null>(null);
-  const [renameError, setRenameError] = useState("");
-  const [renaming, setRenaming] = useState(false);
   // Ticked items (any time, no edit mode): the bottom bar moves or deletes them. Shift-click
   // ticks a run from the last box ticked.
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -241,33 +239,6 @@ export function ShopPackagesScreen() {
     } catch (err) {
       if (!isSessionGone(err)) setNotice({ tone: "error", ...describeError(err) });
       void q.reload();
-    }
-  };
-
-  const rename = async () => {
-    const to = (renameTo ?? "").trim();
-    if (!to) return setRenameError("Enter the new name.");
-    if (to === kitchen) return setRenameTo(null);
-    if (!ours && to === house) return setRenameError(`${house} is our own kitchen. Pick another name.`);
-    if (ours && kitchens.includes(to)) return setRenameError(`${to} is already another kitchen on the menu. Pick another name.`);
-    setRenaming(true);
-    setRenameError("");
-    try {
-      const fresh = await run((t) => shopAdminRenameKitchen(t, kitchen, to));
-      q.setData(() => fresh);
-      if (ours) setHouse(to);
-      setRenameTo(null);
-      const merged = !ours && kitchens.includes(to);
-      setNotice({
-        tone: "ok",
-        title: merged ? `Moved everything from ${kitchen} to ${to}.` : `Renamed ${kitchen} to ${to}.`,
-        help: "The order page shows the new name now. Past orders keep the name they were placed with.",
-      });
-      router.replace(menuHref(to), { scroll: false });
-    } catch (err) {
-      if (!isSessionGone(err)) setRenameError(describeError(err).title);
-    } finally {
-      setRenaming(false);
     }
   };
 
@@ -401,13 +372,19 @@ export function ShopPackagesScreen() {
     <AdminPage
       eyebrow="Bakar & Roast"
       title="Menu"
-      lead="Everything customers can order, one tab per kitchen, as on the order page. Add a kitchen to give a caterer or bakery its own tab."
+      lead="Everything customers can order, one tab per kitchen, as on the order page. Rename a kitchen or see them all under Kitchens."
       actions={
         <>
           <Button size="sm" variant="ghost" onClick={() => void q.reload()} loading={q.loading && list !== undefined} loadingLabel="Refreshing">
             <span className="inline-flex items-center gap-2">
               <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
               Refresh
+            </span>
+          </Button>
+          <Button size="sm" variant="ghost" href={KITCHEN_LIST}>
+            <span className="inline-flex items-center gap-2">
+              <Store aria-hidden size={16} strokeWidth={1.75} />
+              Kitchens
             </span>
           </Button>
           <AddMenu kitchen={kitchen} ours={ours} />
@@ -432,8 +409,6 @@ export function ShopPackagesScreen() {
               aria-selected={on}
               onClick={() => {
                 setNotice(null);
-                setRenameTo(null);
-                setRenameError("");
                 clearPicks();
                 router.replace(menuHref(k), { scroll: false });
               }}
@@ -450,67 +425,6 @@ export function ShopPackagesScreen() {
           );
         })}
       </div>
-
-      {all !== undefined && (
-        renameTo === null ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-cream-muted">
-              {ours ? `Our own kitchen. ${kitchen} leads the order page.` : `Items cooked by ${kitchen}.`}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setRenameTo(kitchen);
-                setRenameError("");
-                requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
-            >
-              <Pencil aria-hidden size={14} />
-              Rename kitchen
-            </button>
-          </div>
-        ) : (
-          <form
-            className="grid max-w-[520px] gap-3 rounded-card-sm bg-ink-raised p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!renaming) void rename();
-            }}
-          >
-            <Field
-              id="kitchen-rename"
-              size="sm"
-              label="Kitchen name"
-              autoComplete="off"
-              maxLength={80}
-              help="Changes it on every item from this kitchen and on its tab. Past orders keep the old name."
-              value={renameTo}
-              error={renameError}
-              onChange={(e) => {
-                setRenameTo(e.target.value);
-                setRenameError("");
-              }}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" type="submit" loading={renaming} loadingLabel="Renaming">
-                Save name
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={renaming}
-                onClick={() => {
-                  setRenameTo(null);
-                  setRenameError("");
-                }}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        )
-      )}
 
       {list === undefined ? (
         q.error ? (

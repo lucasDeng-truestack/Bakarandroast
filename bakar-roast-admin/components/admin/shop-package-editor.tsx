@@ -164,7 +164,7 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
 const CATERER_TONE = ["bg-[rgb(200_80_30)]", "bg-[rgb(40_110_70)]", "bg-[rgb(190_90_130)]", "bg-[rgb(60_100_170)]", "bg-[rgb(150_110_40)]", "bg-[rgb(110_80_160)]"];
 
 /** A round initials mark for a kitchen, its colour fixed by its name. */
-function CatererBadge({ name, ours }: { name: string; ours?: boolean }) {
+export function CatererBadge({ name, ours, size = "md" }: { name: string; ours?: boolean; size?: "md" | "lg" }) {
   const i = ours ? 0 : 1 + ([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % (CATERER_TONE.length - 1));
   // "Cakes by Quinnery" -> the kitchen's own name, "Quinnery".
   const initials = (name.split(/\s+by\s+/i).pop() ?? name)
@@ -176,7 +176,11 @@ function CatererBadge({ name, ours }: { name: string; ours?: boolean }) {
   return (
     <span
       aria-hidden
-      className={cn("grid size-8 flex-none place-items-center rounded-full text-[13px] font-bold text-white", CATERER_TONE[i % CATERER_TONE.length])}
+      className={cn(
+        "grid flex-none place-items-center rounded-full font-bold text-white",
+        size === "lg" ? "size-12 text-[17px]" : "size-8 text-[13px]",
+        CATERER_TONE[i % CATERER_TONE.length],
+      )}
     >
       {initials}
     </span>
