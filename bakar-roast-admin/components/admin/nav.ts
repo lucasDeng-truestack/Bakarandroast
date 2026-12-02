@@ -41,7 +41,7 @@ export const ADMIN_NAV: { group: string; items: AdminNavItem[] }[] = [
     items: [
       { label: "Orders", href: "/admin/shop-orders", icon: ShoppingBag, title: "Shop orders" },
       { label: "Schedule", href: "/admin/shop-schedule", icon: CalendarClock, title: "Shop schedule" },
-      { label: "Packages", href: "/admin/shop-packages", icon: Package, title: "Shop packages" },
+      { label: "Menu", href: "/admin/shop-packages", icon: Package, title: "Shop menu" },
       { label: "Open website", href: SITE_URL, icon: Globe, external: true },
     ],
   },

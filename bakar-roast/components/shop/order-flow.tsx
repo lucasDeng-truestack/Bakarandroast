@@ -29,6 +29,7 @@ import {
   type ShopAvailability,
   type ShopConfigPublic,
   type ShopFulfilmentType,
+  type ShopItemKind,
   type ShopPackagePublic,
   type ShopPaymentChoice,
 } from "@/lib/shop-api";
@@ -471,20 +472,32 @@ export function OrderFlow({
       : `Pickup in ${config.pickupArea}`;
   const canPlace = avail.ordersOpen && !noOpenDays;
 
-  // The menu, grouped by who cooks it (in the configured order), packages then add-ons.
+  // The menu has two tabs, packages and add-ons; each tab is grouped by who cooks it (in the
+  // configured order). The tabs show only when both kinds are on the menu.
+  const [menuTab, setMenuTab] = useState<ShopItemKind>("PACKAGE");
+  const hasAddons = config.packages.some((p) => p.kind === "ADDON");
+  const hasPackages = config.packages.some((p) => p.kind !== "ADDON");
+  const showTabs = hasAddons && hasPackages;
+  const tab: ShopItemKind = showTabs ? menuTab : hasAddons ? "ADDON" : "PACKAGE";
   const groups = useMemo(() => {
     const names = [...new Set([...config.caterers, ...config.packages.map((p) => p.caterer)])];
     return names
       .map((caterer) => ({
         caterer,
-        packages: config.packages.filter((p) => p.caterer === caterer && p.kind !== "ADDON"),
-        addons: config.packages.filter((p) => p.caterer === caterer && p.kind === "ADDON"),
+        items: config.packages.filter((p) => p.caterer === caterer && (p.kind === "ADDON") === (tab === "ADDON")),
       }))
-      .filter((g) => g.packages.length + g.addons.length > 0);
-  }, [config.caterers, config.packages]);
-  // Caterer names only once there is more than one kitchen on the menu.
+      .filter((g) => g.items.length > 0);
+  }, [config.caterers, config.packages, tab]);
+  // Caterer names only once there is more than one kitchen in the tab.
   const showCaterers = groups.length > 1;
   const festive = useMemo(() => isFestive(), []);
+  const addonsLabel = festive ? "Christmas add-ons" : "Add-ons";
+  /** How many of a kind are in the cart, for the count on its tab. */
+  const inCart = (kind: ShopItemKind) =>
+    cart.reduce((n, it) => {
+      const p = config.packages.find((x) => x.key === it.packageKey);
+      return p && (p.kind === "ADDON") === (kind === "ADDON") ? n + it.quantity : n;
+    }, 0);
 
   const packageCard = (p: ShopPackagePublic) => {
     const qty = qtyOf(p.key);
@@ -525,49 +538,6 @@ export function OrderFlow({
           <Quantity name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
         </div>
       </article>
-    );
-  };
-
-  /** An add-on: one compact row, a photo only when there is one. */
-  const addonRow = (p: ShopPackagePublic) => {
-    const qty = qtyOf(p.key);
-    const hasDetails = p.description.trim() !== "" || p.includes.length > 0 || p.images.length > 0;
-    return (
-      <li
-        key={p.key}
-        className={cn(
-          "flex items-center gap-4 border-b border-ink-line px-4 py-3.5 last:border-b-0 sm:px-5",
-          qty > 0 && "bg-ember/5",
-        )}
-      >
-        {p.images[0] && (
-          <button
-            type="button"
-            onClick={() => setDetailKey(p.key)}
-            aria-label={`View ${p.name} details`}
-            className="shrink-0 rounded-card-sm"
-          >
-            <PhotoSlot src={p.images[0]} alt={p.name} radius="sm" sizes="64px" className="h-16 min-h-0 w-16 p-0" />
-          </button>
-        )}
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <b className="font-semibold text-cream">{p.name}</b>
-          {p.tagline && <span className="text-[15px] text-cream-muted">{p.tagline}</span>}
-          {hasDetails && (
-            <button
-              type="button"
-              onClick={() => setDetailKey(p.key)}
-              className="w-fit text-[15px] font-semibold text-cream underline underline-offset-4 hover:text-ember"
-            >
-              View details
-            </button>
-          )}
-        </div>
-        <div className="grid shrink-0 justify-items-end gap-2">
-          <span className="text-ember">{formatRm(p.price)}</span>
-          <Quantity small name={p.name} qty={qty} onChange={(n) => setQty(p.key, n)} />
-        </div>
-      </li>
     );
   };
 
@@ -672,34 +642,57 @@ export function OrderFlow({
                     WhatsApp to order.
                   </p>
                 )}
-                {groups.map((g) => (
-                  <section key={g.caterer} aria-label={g.caterer} className="grid gap-5">
-                    {showCaterers && (
-                      <h3 className="m-0 border-b border-ink-line pb-2 text-xl font-semibold text-cream">{g.caterer}</h3>
-                    )}
-                    {g.packages.length > 0 && (
-                      <div className="grid items-start gap-4 sm:grid-cols-2">{g.packages.map(packageCard)}</div>
-                    )}
-                    {g.addons.length > 0 && (
-                      <div className="grid gap-3">
-                        <div className="grid gap-1">
-                          <h4 className="m-0 flex items-center gap-2 text-lg font-semibold text-cream">
-                            {festive && (
-                              <span className="text-pine">
-                                <TreeMark size={18} />
-                              </span>
-                            )}
-                            {festive ? "Christmas add-ons" : "Add-ons"}
-                          </h4>
-                          <p className="m-0 text-[15px] text-cream-muted">Order them on their own or with a package.</p>
-                        </div>
-                        <ul className="m-0 grid list-none rounded-card-md border border-cream-faint p-0">
-                          {g.addons.map(addonRow)}
-                        </ul>
-                      </div>
-                    )}
-                  </section>
-                ))}
+                {showTabs && (
+                  <div role="tablist" aria-label="The menu" className="flex flex-wrap gap-2">
+                    {(["PACKAGE", "ADDON"] as const).map((kind) => {
+                      const on = tab === kind;
+                      const count = inCart(kind);
+                      return (
+                        <button
+                          key={kind}
+                          type="button"
+                          role="tab"
+                          id={`menu-tab-${kind}`}
+                          aria-selected={on}
+                          aria-controls="menu-panel"
+                          onClick={() => setMenuTab(kind)}
+                          className={cn(
+                            "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold transition-colors",
+                            on ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
+                          )}
+                        >
+                          {kind === "ADDON" && festive && (
+                            <span className={on ? "text-ink" : "text-pine"}>
+                              <TreeMark size={16} />
+                            </span>
+                          )}
+                          {kind === "ADDON" ? addonsLabel : "Packages"}
+                          {count > 0 && (
+                            <span className="rounded-full bg-ember px-2 py-0.5 text-[13px] leading-none text-ink">{count}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div
+                  id="menu-panel"
+                  role={showTabs ? "tabpanel" : undefined}
+                  aria-labelledby={showTabs ? `menu-tab-${tab}` : undefined}
+                  className="grid gap-6"
+                >
+                  {tab === "ADDON" && (
+                    <p className="m-0 text-cream-muted">Order them on their own or with a package.</p>
+                  )}
+                  {groups.map((g) => (
+                    <section key={g.caterer} aria-label={g.caterer} className="grid gap-5">
+                      {showCaterers && (
+                        <h3 className="m-0 border-b border-ink-line pb-2 text-xl font-semibold text-cream">{g.caterer}</h3>
+                      )}
+                      <div className="grid items-start gap-4 sm:grid-cols-2">{g.items.map(packageCard)}</div>
+                    </section>
+                  ))}
+                </div>
                 {/* The order panel shows this on a wide screen. */}
                 {errors.cart && <Banner tone="error" title={errors.cart} className="lg:hidden" />}
               </div>

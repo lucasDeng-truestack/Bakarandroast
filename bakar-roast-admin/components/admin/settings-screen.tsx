@@ -29,7 +29,7 @@ const BRANDS: Record<
     ],
     elsewhere: [
       { label: "Schedule", href: "/admin/shop-schedule" },
-      { label: "Packages", href: "/admin/shop-packages" },
+      { label: "Menu", href: "/admin/shop-packages" },
       { label: "Website", href: SITE_URL },
     ],
   },

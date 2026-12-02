@@ -31,7 +31,7 @@ import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { Block } from "@/components/admin/bun-theory/order-parts";
 import { useLeaveGuard } from "@/components/admin/bun-theory/menu-editor";
 import { MenuPhoto } from "@/components/admin/bun-theory/menu-photo";
-import { PACKAGE_LIST } from "@/components/admin/shop-packages";
+import { PACKAGE_LIST, menuHref } from "@/components/admin/shop-packages";
 
 // Mirrors the backend limits (shop.config.ts and shop-package.dto.ts).
 const MAX_PHOTOS = 6;
@@ -139,7 +139,7 @@ export function ShopPackageEditorScreen({ id }: { id?: string }) {
           title="We could not find that package."
           action={
             <Button size="sm" variant="cream" href={PACKAGE_LIST}>
-              All packages
+              Back to the menu
             </Button>
           }
         >
@@ -251,7 +251,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
         : await run((t) => shopAdminCreatePackage(t, input));
       setBase(toDraft(saved));
       setD(toDraft(saved));
-      leave(`${PACKAGE_LIST}?done=${pkg ? "saved" : "added"}&name=${encodeURIComponent(saved.name)}`);
+      leave(menuHref(saved.kind, { done: pkg ? "saved" : "added", name: saved.name }));
     } catch (err) {
       setSaving(false);
       if (isSessionGone(err)) return;
@@ -267,16 +267,17 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
     setDeleteError(null);
     try {
       await run((t) => shopAdminDeletePackage(t, pkg.id));
-      leave(`${PACKAGE_LIST}?done=deleted&name=${encodeURIComponent(pkg.name)}`);
+      leave(menuHref(pkg.kind, { done: "deleted", name: pkg.name }));
     } catch (err) {
       setDeleting(false);
       if (isSessionGone(err)) return;
-      if (err instanceof ApiError && err.status === 404) leave(PACKAGE_LIST);
+      if (err instanceof ApiError && err.status === 404) leave(menuHref(pkg.kind));
       else setDeleteError(describeError(err));
     }
   };
 
-  const discard = () => (dirty ? setLeaveTo(PACKAGE_LIST) : leave(PACKAGE_LIST));
+  const back = menuHref(base.kind);
+  const discard = () => (dirty ? setLeaveTo(back) : leave(back));
 
   const actions = (bar: boolean) => (
     <>
@@ -290,7 +291,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
         }}
         className={cn(bar && "h-[52px] flex-[2] px-3")}
       >
-        Save package
+        {d.kind === "ADDON" ? "Save add-on" : "Save package"}
       </Button>
       <Button size="sm" variant="ghost" onClick={discard} disabled={saving} className={cn(bar && "h-[52px] flex-1 px-3")}>
         Discard changes
@@ -303,7 +304,7 @@ function Editor({ pkg }: { pkg?: ShopPackageAdmin }) {
   return (
     <div className="grid animate-fade-in content-start gap-5">
       <Link
-        href={PACKAGE_LIST}
+        href={back}
         className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold text-cream-muted no-underline hover:text-cream max-lg:hidden"
       >
         <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
