@@ -26,8 +26,9 @@ export class CancelShopOrderDto {
 
 export class ShopOrderQueryDto {
   @IsOptional()
-  @IsIn(['AWAITING_PAYMENT', 'DEPOSIT_PAID', 'PAID', 'CANCELLED', 'ALL'])
-  status?: 'AWAITING_PAYMENT' | 'DEPOSIT_PAID' | 'PAID' | 'CANCELLED' | 'ALL';
+  /** CONFIRMED: deposit or full payment received, cooking today or later, soonest first. */
+  @IsIn(['AWAITING_PAYMENT', 'CONFIRMED', 'DEPOSIT_PAID', 'PAID', 'CANCELLED', 'ALL'])
+  status?: 'AWAITING_PAYMENT' | 'CONFIRMED' | 'DEPOSIT_PAID' | 'PAID' | 'CANCELLED' | 'ALL';
 }
 
 /** A run of dates, both ends included, YYYY-MM-DD. */

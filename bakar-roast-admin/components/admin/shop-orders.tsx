@@ -16,13 +16,31 @@ import { AdminPage, LoadError } from "@/components/admin/admin-page";
 import { useAdmin } from "@/components/admin/admin-context";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 
-type Tab = "AWAITING_PAYMENT" | "DEPOSIT_PAID" | "PAID" | "ALL";
+type Tab = "AWAITING_PAYMENT" | "CONFIRMED";
 const TABS: { key: Tab; label: string }[] = [
-  { key: "AWAITING_PAYMENT", label: "Awaiting" },
-  { key: "DEPOSIT_PAID", label: "Deposit" },
-  { key: "PAID", label: "Paid" },
-  { key: "ALL", label: "All" },
+  { key: "AWAITING_PAYMENT", label: "Awaiting payment" },
+  { key: "CONFIRMED", label: "Confirmed" },
 ];
+
+/** Today in Malaysia, YYYY-MM-DD, to match fulfilment dates. */
+const klToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+
+/** Confirmed orders by cooking day, each with a count of every item to prepare that day. */
+function byDay(orders: ShopOrderAdmin[]) {
+  const days = new Map<string, ShopOrderAdmin[]>();
+  for (const o of orders) days.set(o.fulfilmentDate, [...(days.get(o.fulfilmentDate) ?? []), o]);
+  return [...days].map(([date, list]) => {
+    const prep = new Map<string, { name: string; caterer: string | null; qty: number }>();
+    for (const o of list)
+      for (const i of o.items) {
+        const key = `${i.caterer ?? ""}|${i.packageName}`;
+        const cur = prep.get(key) ?? { name: i.packageName, caterer: i.caterer, qty: 0 };
+        cur.qty += i.quantity;
+        prep.set(key, cur);
+      }
+    return { date, orders: list, prep: [...prep.values()] };
+  });
+}
 
 const STATUS_LABEL: Record<ShopOrderStatus, string> = {
   AWAITING_PAYMENT: "Awaiting payment",
@@ -90,9 +108,18 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
             </li>
           ))}
         </ul>
-        <span>
-          Pay now: {formatRm(order.amountDue)} ({order.paymentChoice === "FULL" ? "full" : "half"})
-        </span>
+        {order.status === "DEPOSIT_PAID" ? (
+          <span className="font-semibold text-cream">
+            Deposit {formatRm(order.amountDue)} received · balance to collect{" "}
+            {formatRm((Math.round((parseFloat(order.total) - parseFloat(order.amountDue)) * 100) / 100).toFixed(2))}
+          </span>
+        ) : order.status === "PAID" ? (
+          <span className="font-semibold text-cream">Paid in full</span>
+        ) : (
+          <span>
+            Pay now: {formatRm(order.amountDue)} ({order.paymentChoice === "FULL" ? "full" : "half"})
+          </span>
+        )}
       </div>
 
       {order.status === "AWAITING_PAYMENT" && order.customerPaidAt && (
@@ -133,7 +160,7 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
             disabled={!!busy}
             onClick={() => act("full", (t) => shopAdminMarkPayment(t, order.id, "FULL"))}
           >
-            Paid in full
+            {order.status === "DEPOSIT_PAID" ? "Balance received" : "Paid in full"}
           </Button>
           <Button
             size="sm"
@@ -159,22 +186,29 @@ export function ShopOrdersScreen() {
     (token) => shopAdminListOrders(token, tab),
     [tab],
   );
+  const today = klToday();
 
   return (
     <AdminPage
       title="Orders"
       eyebrow="Bakar & Roast"
-      lead="When a customer taps Payment made, their order shows here first. Check your bank, then confirm the payment."
+      lead={
+        tab === "CONFIRMED"
+          ? "Paid orders from today on, by day, with what to prepare. Deposit orders show the balance still to collect."
+          : "When a customer taps Payment made, their order shows here first. Check your bank, then confirm the payment."
+      }
     >
-      <div className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Orders" className="flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
+            role="tab"
+            aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
-              "rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
-              tab === t.key ? "border-ember bg-ember/10 text-cream" : "border-cream-faint text-cream-muted hover:text-cream",
+              "inline-flex min-h-11 items-center rounded-full border px-5 font-semibold transition-colors",
+              tab === t.key ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
             )}
           >
             {t.label}
@@ -190,15 +224,54 @@ export function ShopOrdersScreen() {
           <Skeleton className="h-28" />
         </div>
       ) : !data || data.length === 0 ? (
-        <EmptyState title="No orders here yet">New orders land here as customers place them.</EmptyState>
+        tab === "CONFIRMED" ? (
+          <EmptyState title="Nothing confirmed yet">Orders show here, by day, once you confirm their payment.</EmptyState>
+        ) : (
+          <EmptyState title="No orders waiting">New orders land here as customers place them.</EmptyState>
+        )
+      ) : tab === "CONFIRMED" ? (
+        <div className="grid gap-8">
+          {byDay(data).map((day) => (
+            <section key={day.date} aria-label={formatDateLabel(day.date)} className="grid gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-line pb-2">
+                <h2 className="m-0 text-xl font-semibold text-cream">
+                  {day.date === today ? "Today · " : ""}
+                  {formatDateLabel(day.date)}
+                </h2>
+                <span className="text-cream-muted">
+                  {day.orders.length} {day.orders.length === 1 ? "order" : "orders"}
+                </span>
+              </div>
+              <div className="grid gap-2 rounded-card-sm bg-ink-raised p-4">
+                <span className="type-eyebrow text-cream-faint">To prepare</span>
+                <ul className="m-0 grid list-none gap-1 p-0 sm:grid-cols-2">
+                  {day.prep.map((it) => (
+                    <li key={`${it.caterer}|${it.name}`} className="flex gap-2 text-cream">
+                      <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
+                      <span>
+                        {it.name}
+                        {it.caterer && it.caterer !== "Bakar & Roast" && (
+                          <span className="text-cream-faint"> · {it.caterer}</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {day.orders.map((o) => (
+                <OrderCard key={o.id} order={o} onChanged={reload} />
+              ))}
+            </section>
+          ))}
+        </div>
       ) : (
         <div className="grid gap-3">
           {/* Orders the customer says are paid come first: they are the ones to check. */}
           {[...data]
             .sort((a, b) => Number(!!b.customerPaidAt && b.status === "AWAITING_PAYMENT") - Number(!!a.customerPaidAt && a.status === "AWAITING_PAYMENT"))
             .map((o) => (
-            <OrderCard key={o.id} order={o} onChanged={reload} />
-          ))}
+              <OrderCard key={o.id} order={o} onChanged={reload} />
+            ))}
         </div>
       )}
     </AdminPage>

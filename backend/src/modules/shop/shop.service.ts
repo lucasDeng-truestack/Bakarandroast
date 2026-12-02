@@ -514,6 +514,19 @@ export class ShopService {
   // ─── Admin ──────────────────────────────────────────────────────────────────
 
   async listOrders(q: ShopOrderQueryDto): Promise<ShopOrderAdmin[]> {
+    if (q.status === 'CONFIRMED') {
+      // What to prepare: paid (deposit or full) and not yet past, in cooking order.
+      const confirmed = await this.prisma.shopOrder.findMany({
+        where: {
+          status: { in: ['DEPOSIT_PAID', 'PAID'] },
+          fulfilmentDate: { gte: toDateOnly(klToday()) },
+        },
+        include,
+        orderBy: [{ fulfilmentDate: 'asc' }, { timeSlot: 'asc' }, { createdAt: 'asc' }],
+        take: 500,
+      });
+      return confirmed.map(toShopOrderAdmin);
+    }
     const status = q.status && q.status !== 'ALL' ? q.status : undefined;
     const orders = await this.prisma.shopOrder.findMany({
       where: status ? { status } : undefined,
