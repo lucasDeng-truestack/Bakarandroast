@@ -159,3 +159,18 @@ export class ReorderShopPackagesDto {
   @MaxLength(40, { each: true })
   ids: string[];
 }
+
+/** Rename a kitchen on every menu item that names it. Past orders keep their own copy. */
+export class RenameShopKitchenDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Choose the kitchen to rename.' })
+  @MaxLength(SHOP_CATERER_MAX_LENGTH)
+  from: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Enter the new name.' })
+  @MaxLength(SHOP_CATERER_MAX_LENGTH, { message: `Keep the kitchen name under ${SHOP_CATERER_MAX_LENGTH} characters.` })
+  to: string;
+}

@@ -32,6 +32,7 @@ import {
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
+  RenameShopKitchenDto,
   ReorderShopPackagesDto,
   UpdateShopPackageDto,
 } from './dto/shop-package.dto';
@@ -825,6 +826,26 @@ export class ShopService {
         this.prisma.shopPackage.updateMany({ where: { id }, data: { sortOrder: i } }),
       ),
     );
+    return this.listPackages();
+  }
+
+  /**
+   * Rename a kitchen on every menu item that names it (a new name that is already in use merges
+   * the two). Our own kitchen keeps its name: it is the default and leads the menu. Past orders
+   * keep the name they were placed with.
+   */
+  async renameKitchen(dto: RenameShopKitchenDto): Promise<ShopPackageAdmin[]> {
+    if (dto.from === SHOP_CATERER_DEFAULT) {
+      throw new BadRequestException(`${SHOP_CATERER_DEFAULT} is our own kitchen and keeps its name.`);
+    }
+    if (dto.to === SHOP_CATERER_DEFAULT) {
+      throw new BadRequestException(`${SHOP_CATERER_DEFAULT} is our own kitchen. Pick another name.`);
+    }
+    const { count } = await this.prisma.shopPackage.updateMany({
+      where: { caterer: dto.from },
+      data: { caterer: dto.to },
+    });
+    if (count === 0) throw new NotFoundException('No menu item uses that kitchen any more.');
     return this.listPackages();
   }
 

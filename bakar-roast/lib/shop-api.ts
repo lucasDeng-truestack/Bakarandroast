@@ -414,6 +414,14 @@ export const shopAdminDeletePackage = (token: string, id: string) =>
   api<{ deleted: true }>(`/shop/admin/packages/${id}`, { token, method: "DELETE" });
 
 /** Every package id, in the order the menu should show them. */
+/** Rename a kitchen on all its menu items; returns the whole menu. */
+export const shopAdminRenameKitchen = (token: string, from: string, to: string) =>
+  api<ShopPackageAdmin[]>("/shop/admin/kitchens/rename", {
+    token,
+    method: "POST",
+    body: JSON.stringify({ from, to }),
+  });
+
 export const shopAdminReorderPackages = (token: string, ids: string[]) =>
   api<ShopPackageAdmin[]>("/shop/admin/packages/reorder", {
     token,

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Package, Plus, RefreshCw, Store, Utensils } from "lucide-react";
+import { ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Utensils } from "lucide-react";
 import {
   shopAdminListPackages,
+  shopAdminRenameKitchen,
   shopAdminReorderPackages,
   shopAdminUpdatePackage,
   SHOP_CATERER_DEFAULT,
@@ -18,6 +19,7 @@ import { isSessionGone } from "@/lib/admin-session";
 import { cn } from "@/lib/utils";
 import { Banner, EmptyState, Skeleton } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Toggle } from "@/components/ui/toggle";
 import { useAdmin } from "@/components/admin/admin-context";
 import { AdminPage, describeError, LoadError } from "@/components/admin/admin-page";
@@ -155,6 +157,10 @@ export function ShopPackagesScreen() {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>(() => doneNotice(params.get("done"), params.get("name") ?? "the item"));
   const [busy, setBusy] = useState<string | null>(null);
+  // Renaming the kitchen on the open tab: the name as typed, or null when not renaming.
+  const [renameTo, setRenameTo] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const all = q.data;
   // Kitchens in menu order: ours first, then where each one's first item sits.
@@ -209,6 +215,31 @@ export function ShopPackagesScreen() {
     }
   };
 
+  const rename = async () => {
+    const to = (renameTo ?? "").trim();
+    if (!to) return setRenameError("Enter the new name.");
+    if (to === kitchen) return setRenameTo(null);
+    if (to === SHOP_CATERER_DEFAULT) return setRenameError(`${SHOP_CATERER_DEFAULT} is our own kitchen. Pick another name.`);
+    setRenaming(true);
+    setRenameError("");
+    try {
+      const fresh = await run((t) => shopAdminRenameKitchen(t, kitchen, to));
+      q.setData(() => fresh);
+      setRenameTo(null);
+      const merged = kitchens.includes(to);
+      setNotice({
+        tone: "ok",
+        title: merged ? `Moved everything from ${kitchen} to ${to}.` : `Renamed ${kitchen} to ${to}.`,
+        help: "The order page shows the new name now. Past orders keep the name they were placed with.",
+      });
+      router.replace(menuHref(to), { scroll: false });
+    } catch (err) {
+      if (!isSessionGone(err)) setRenameError(describeError(err).title);
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   return (
     <AdminPage
       eyebrow="Bakar & Roast"
@@ -244,6 +275,8 @@ export function ShopPackagesScreen() {
               aria-selected={on}
               onClick={() => {
                 setNotice(null);
+                setRenameTo(null);
+                setRenameError("");
                 router.replace(menuHref(k), { scroll: false });
               }}
               className={cn(
@@ -259,6 +292,65 @@ export function ShopPackagesScreen() {
           );
         })}
       </div>
+
+      {!ours && all !== undefined && (
+        renameTo === null ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-cream-muted">Items cooked by {kitchen}.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setRenameTo(kitchen);
+                setRenameError("");
+                requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
+            >
+              <Pencil aria-hidden size={14} />
+              Rename kitchen
+            </button>
+          </div>
+        ) : (
+          <form
+            className="grid max-w-[520px] gap-3 rounded-card-sm bg-ink-raised p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!renaming) void rename();
+            }}
+          >
+            <Field
+              id="kitchen-rename"
+              size="sm"
+              label="Kitchen name"
+              autoComplete="off"
+              maxLength={80}
+              help="Changes it on every item from this kitchen and on its tab. Past orders keep the old name."
+              value={renameTo}
+              error={renameError}
+              onChange={(e) => {
+                setRenameTo(e.target.value);
+                setRenameError("");
+              }}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" type="submit" loading={renaming} loadingLabel="Renaming">
+                Save name
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={renaming}
+                onClick={() => {
+                  setRenameTo(null);
+                  setRenameError("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )
+      )}
 
       {list === undefined ? (
         q.error ? (

@@ -24,6 +24,7 @@ import {
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
+  RenameShopKitchenDto,
   ReorderShopPackagesDto,
   UpdateShopPackageDto,
 } from './dto/shop-package.dto';
@@ -117,6 +118,15 @@ export class ShopAdminController {
   @Roles('OWNER', 'MANAGER')
   createPackage(@Body() dto: CreateShopPackageDto) {
     return this.shop.createPackage(dto);
+  }
+
+  /** Rename a kitchen on all its menu items. Declared before packages/:id on purpose. */
+  @Post('kitchens/rename')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  renameKitchen(@Body() dto: RenameShopKitchenDto) {
+    return this.shop.renameKitchen(dto);
   }
 
   /** The menu order, as a list of every package id. Declared before :id on purpose. */
