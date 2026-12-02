@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { animate } from "motion/react";
-import { expo, finePointerMotion } from "@/lib/motion";
+import { finePointerMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const GAP = 90; // px of pointer travel between drops
-const CAP = 8; // tiles alive at once
+const GAP = 170; // px of pointer travel between drops (wide, so photos do not pile up)
+const CAP = 7; // tiles alive at once
 const W = 120;
 const H = 150;
 // Small 4:5 crops of our own dishes (public/images/food).
@@ -16,7 +16,7 @@ const PHOTOS = ["chicken", "wings", "lamb", "corn", "stuffing", "moutabal", "muh
 
 /**
  * Hover photo trail (motion.md): moving the mouse across the wrapped section drops small tilted
- * food photo tiles along the path that fade and fall, then are removed. Behind the content,
+ * food photo tiles along the path that stay a moment, then fade and fall slowly and are removed. Behind the content,
  * pointer-events-none, so clicks and text selection pass through. Fine pointers only, off under
  * reduced motion (checked per move, after mount). One section per page at most.
  */
@@ -62,10 +62,16 @@ export function PhotoTrail({ children, className }: { children: ReactNode; class
       const run = animate(
         tile,
         {
-          opacity: [0, 0.9, 0],
-          transform: [`rotate(${tilt}deg) scale(0.6)`, `rotate(${tilt}deg) scale(1)`, `translateY(140px) rotate(${tilt * 1.6}deg) scale(0.9)`],
+          // In quickly, stay a while so the photo can be seen, then drift down and fade slowly.
+          opacity: [0, 1, 1, 0],
+          transform: [
+            `rotate(${tilt}deg) scale(0.6)`,
+            `rotate(${tilt}deg) scale(1)`,
+            `translateY(16px) rotate(${tilt * 1.15}deg) scale(1)`,
+            `translateY(110px) rotate(${tilt * 1.6}deg) scale(0.94)`,
+          ],
         },
-        { duration: 1.2, ease: expo.out, times: [0, 0.2, 1] },
+        { duration: 3.4, ease: ["easeOut", "linear", "easeIn"], times: [0, 0.1, 0.5, 1] },
       );
       live.add(run);
       run.then(() => {

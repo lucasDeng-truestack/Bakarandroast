@@ -46,7 +46,8 @@ export function IntroLead({ id, eyebrow, lead }: { id?: string; eyebrow: string;
       <PhotoTrail className="-my-section py-section">
         <Container className="grid gap-8 min-[900px]:grid-cols-[200px_1fr]">
           <Eyebrow className="self-start">{eyebrow}</Eyebrow>
-          <p ref={ref} className="type-lead m-0 max-w-[24em] text-pretty">
+          {/* lead-halo: a soft glow in the page colour, so the words stay readable over trail photos. */}
+          <p ref={ref} className="type-lead lead-halo m-0 max-w-[24em] text-pretty">
             {lead.map((part, i) =>
               typeof part === "string" ? (
                 part.split(/(\s+)/).map((w, j) =>

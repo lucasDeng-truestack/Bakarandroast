@@ -104,9 +104,10 @@ export const cateringIntro: { eyebrow: string; lead: LeadPart[] } = {
   eyebrow: "Who are we",
   lead: [
     "We are John and Grace. We cook over wood",
-    { photo: "Photo: a whole herb-roasted chicken.", src: "/images/food/pill-chicken.webp" },
+    // Stock photos (Unsplash, free licence) until we have our own of the fire and the spit.
+    { photo: "Photo: a log burning in the fire.", src: "/images/food/pill-fire.webp" },
     "the slow way. Apple-wood smoke, live coals, whole birds turned by hand",
-    { photo: "Photo: charcoal-smoked lamb shoulder.", src: "/images/food/pill-lamb.webp" },
+    { photo: "Photo: a whole chicken turning on the spit.", src: "/images/food/pill-spit.webp" },
     "until the skin snaps and the smoke runs deep. Real smoke, bold flavours, every plate.",
   ],
 };

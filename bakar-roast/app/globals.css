@@ -392,6 +392,13 @@ summary::-webkit-details-marker {
    The pill reserves its full width at all times and reveals with clip-path, never width, so the
    paragraph never reflows as pills open — a width animation here changes the paragraph height,
    which the scroll-reveal reads back as progress and oscillates (the line count flickers). */
+.lead-halo {
+  text-shadow:
+    0 0 3px rgb(var(--ink)),
+    0 0 8px rgb(var(--ink)),
+    0 0 16px rgb(var(--ink)),
+    0 0 24px rgb(var(--ink));
+}
 .lead-word {
   opacity: 0.14;
   transition: opacity 0.25s;
@@ -401,10 +408,10 @@ summary::-webkit-details-marker {
 }
 .lead-pill {
   display: inline-block;
-  width: 2.3em;
-  height: 0.86em;
+  width: 3em;
+  height: 1.04em;
   border-radius: 999px;
-  vertical-align: -0.06em;
+  vertical-align: -0.16em;
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
