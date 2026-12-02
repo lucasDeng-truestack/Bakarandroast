@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightLeft, Check, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils, X } from "lucide-react";
 import {
   shopAdminListPackages,
   shopAdminDeletePackages,
@@ -26,7 +26,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { Toggle } from "@/components/ui/toggle";
 import { useAdmin } from "@/components/admin/admin-context";
-import { AdminPage, describeError, LoadError } from "@/components/admin/admin-page";
+import { AdminActionBar, AdminPage, describeError, LoadError } from "@/components/admin/admin-page";
 import { OrderArrows, useSerial } from "@/components/admin/list-tools";
 import type { Notice } from "@/components/admin/bun-theory/order-parts";
 import { MenuPhoto } from "@/components/admin/bun-theory/menu-photo";
@@ -165,9 +165,12 @@ export function ShopPackagesScreen() {
   const [renameTo, setRenameTo] = useState<string | null>(null);
   const [renameError, setRenameError] = useState("");
   const [renaming, setRenaming] = useState(false);
-  // Edit mode: pick several items, then move them to another kitchen or delete them.
-  const [editing, setEditing] = useState(false);
+  // Ticked items (any time, no edit mode): the bottom bar moves or deletes them. Shift-click
+  // ticks a run from the last box ticked.
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const lastPick = useRef<number | null>(null);
+  // The items the Move dialog is for: the ticked ones, or one row's own Move.
+  const [moveIds, setMoveIds] = useState<string[]>([]);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [moveNew, setMoveNew] = useState("");
@@ -256,18 +259,37 @@ export function ShopPackagesScreen() {
   const pickedHere = list?.filter((p) => picked.has(p.id)) ?? [];
   const allPicked = !!list && list.length > 0 && pickedHere.length === list.length;
   const itemsWord = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
-  const togglePick = (id: string) =>
+  /** Tick or untick row `index`; with Shift, every row from the last one ticked gets the same state. */
+  const pick = (index: number, shift: boolean) => {
+    if (!list) return;
+    const id = list[index].id;
+    // Read the anchor now: React may run the updater after lastPick has moved on.
+    const anchor = shift ? lastPick.current : null;
+    const from = anchor !== null ? Math.min(anchor, index) : index;
+    const to = anchor !== null ? Math.max(anchor, index) : index;
     setPicked((cur) => {
       const next = new Set(cur);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const on = !cur.has(id);
+      for (let k = from; k <= to; k++) {
+        const kid = list[k]?.id;
+        if (!kid) continue;
+        if (on) next.add(kid);
+        else next.delete(kid);
+      }
       return next;
     });
-  const stopEditing = () => {
-    setEditing(false);
+    lastPick.current = index;
+  };
+  const clearPicks = () => {
     setPicked(new Set());
-    setRenameTo(null);
-    setRenameError("");
+    lastPick.current = null;
+  };
+  const openMove = (ids: string[]) => {
+    setMoveIds(ids);
+    setMoveTo(kitchens.find((k) => k !== kitchen) ?? NEW);
+    setMoveNew("");
+    setBulkError("");
+    setMoveOpen(true);
   };
   const NEW = "__new__";
   const moveTarget = moveTo === NEW ? moveNew.trim() : moveTo;
@@ -277,11 +299,11 @@ export function ShopPackagesScreen() {
     setBulkBusy(true);
     setBulkError("");
     try {
-      const ids = pickedHere.map((p) => p.id);
+      const ids = moveIds;
       const fresh = await run((t) => shopAdminMovePackages(t, ids, moveTarget));
       q.setData(() => fresh);
       setMoveOpen(false);
-      setPicked(new Set());
+      clearPicks();
       setNotice({ tone: "ok", title: `Moved ${itemsWord(ids.length)} to ${moveTarget}.`, help: "The order page shows them under that kitchen now." });
       // A kitchen with nothing left drops off: go back to ours.
       if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
@@ -300,7 +322,7 @@ export function ShopPackagesScreen() {
       const fresh = await run((t) => shopAdminDeletePackages(t, ids));
       q.setData(() => fresh);
       setDeleteOpen(false);
-      setPicked(new Set());
+      clearPicks();
       setNotice({ tone: "ok", title: `Deleted ${itemsWord(ids.length)}.`, help: "Past orders keep their own copy of each one." });
       // A kitchen with nothing left drops off: go back to ours.
       if (!fresh.some((p) => p.caterer === kitchen)) router.replace(menuHref(SHOP_CATERER_DEFAULT), { scroll: false });
@@ -310,6 +332,55 @@ export function ShopPackagesScreen() {
       setBulkBusy(false);
     }
   };
+
+  const selectionBar = (phone: boolean) => (
+    <div
+      role="region"
+      aria-label="Selected items"
+      className={cn(
+        "flex flex-wrap items-center gap-2",
+        phone
+          ? "w-full"
+          : "mx-auto w-fit rounded-full border border-ember/40 bg-ink-raised py-2 pl-5 pr-2 shadow-[0_12px_32px_rgb(40_30_20/0.18)]",
+      )}
+    >
+      <span className={cn("font-semibold text-cream", phone && "basis-full text-[15px]")}>
+        {pickedHere.length} selected
+        {!allPicked && list && (
+          <button
+            type="button"
+            onClick={() => setPicked(new Set(list.map((p) => p.id)))}
+            className="ml-3 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream"
+          >
+            Select all {list.length}
+          </button>
+        )}
+      </span>
+      <Button size="sm" onClick={() => openMove(pickedHere.map((p) => p.id))} className={cn(phone && "flex-1")}>
+        <span className="inline-flex items-center gap-2">
+          <ArrowRightLeft aria-hidden size={16} strokeWidth={1.75} />
+          Move to kitchen
+        </span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setBulkError("");
+          setDeleteOpen(true);
+        }}
+        className={cn(phone && "flex-1")}
+      >
+        <span className="inline-flex items-center gap-2">
+          <Trash2 aria-hidden size={16} strokeWidth={1.75} />
+          Delete
+        </span>
+      </Button>
+      <Button size="sm" variant="ghost" onClick={clearPicks} aria-label="Clear the selection">
+        <X aria-hidden size={16} strokeWidth={1.75} />
+      </Button>
+    </div>
+  );
 
   return (
     <AdminPage
@@ -322,18 +393,6 @@ export function ShopPackagesScreen() {
             <span className="inline-flex items-center gap-2">
               <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
               Refresh
-            </span>
-          </Button>
-          <Button
-            size="sm"
-            variant={editing ? "cream" : "ghost"}
-            aria-pressed={editing}
-            disabled={!list || list.length === 0}
-            onClick={() => (editing ? stopEditing() : (setEditing(true), setNotice(null)))}
-          >
-            <span className="inline-flex items-center gap-2">
-              {editing ? <Check aria-hidden size={16} strokeWidth={1.75} /> : <Pencil aria-hidden size={16} strokeWidth={1.75} />}
-              {editing ? "Done" : "Edit"}
             </span>
           </Button>
           <AddMenu kitchen={kitchen} ours={ours} />
@@ -360,7 +419,7 @@ export function ShopPackagesScreen() {
                 setNotice(null);
                 setRenameTo(null);
                 setRenameError("");
-                setPicked(new Set());
+                clearPicks();
                 router.replace(menuHref(k), { scroll: false });
               }}
               className={cn(
@@ -377,73 +436,26 @@ export function ShopPackagesScreen() {
         })}
       </div>
 
-      {editing && list && list.length > 0 && (
-        <div className="sticky top-2 z-20 grid gap-3 rounded-card-sm border border-ember/40 bg-ink-raised p-3 shadow-[0_8px_24px_rgb(40_30_20/0.10)]">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-cream">
-              <input
-                type="checkbox"
-                className="size-5 accent-[rgb(200_80_30)]"
-                checked={allPicked}
-                ref={(el) => {
-                  if (el) el.indeterminate = pickedHere.length > 0 && !allPicked;
-                }}
-                onChange={() => setPicked(allPicked ? new Set() : new Set(list.map((p) => p.id)))}
-              />
-              {pickedHere.length === 0 ? "Select all" : `${pickedHere.length} selected`}
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={pickedHere.length === 0}
-                onClick={() => {
-                  setMoveTo(kitchens.find((k) => k !== kitchen) ?? NEW);
-                  setMoveNew("");
-                  setBulkError("");
-                  setMoveOpen(true);
-                }}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <ArrowRightLeft aria-hidden size={16} strokeWidth={1.75} />
-                  Move to kitchen
-                </span>
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={pickedHere.length === 0}
-                onClick={() => {
-                  setBulkError("");
-                  setDeleteOpen(true);
-                }}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Trash2 aria-hidden size={16} strokeWidth={1.75} />
-                  Delete
-                </span>
-              </Button>
-              {!ours && renameTo === null && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setRenameTo(kitchen);
-                    setRenameError("");
-                    requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
-                  }}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Pencil aria-hidden size={16} strokeWidth={1.75} />
-                    Rename kitchen
-                  </span>
-                </Button>
-              )}
-            </div>
+      {!ours && all !== undefined && (
+        renameTo === null ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-cream-muted">Items cooked by {kitchen}.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setRenameTo(kitchen);
+                setRenameError("");
+                requestAnimationFrame(() => document.getElementById("kitchen-rename")?.focus());
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
+            >
+              <Pencil aria-hidden size={14} />
+              Rename kitchen
+            </button>
           </div>
-          {!ours && renameTo !== null && (
+        ) : (
           <form
-            className="grid max-w-[520px] gap-3 border-t border-ink-line pt-3"
+            className="grid max-w-[520px] gap-3 rounded-card-sm bg-ink-raised p-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (!renaming) void rename();
@@ -480,8 +492,7 @@ export function ShopPackagesScreen() {
               </Button>
             </div>
           </form>
-          )}
-        </div>
+        )
       )}
 
       {list === undefined ? (
@@ -521,24 +532,27 @@ export function ShopPackagesScreen() {
                     key={pkg.id}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 rounded-card-sm border bg-ink-raised px-3.5 py-3",
-                      editing && picked.has(pkg.id) ? "border-ember" : "border-transparent",
+                      picked.has(pkg.id) ? "border-ember" : "border-transparent",
                     )}
                   >
-                    {editing && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${pkg.name}`}
-                        className="size-5 flex-none cursor-pointer accent-[rgb(200_80_30)]"
-                        checked={picked.has(pkg.id)}
-                        onChange={() => togglePick(pkg.id)}
-                      />
-                    )}
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${pkg.name}`}
+                      title="Select. Shift-click to select a run."
+                      className="size-5 flex-none cursor-pointer accent-[rgb(200_80_30)]"
+                      checked={picked.has(pkg.id)}
+                      onChange={() => {}}
+                      onClick={(e) => pick(i, e.shiftKey)}
+                    />
+                    {/* The photo and text also tick the row, so a wide target works with Shift too. */}
                     <div
-                      onClick={editing ? () => togglePick(pkg.id) : undefined}
+                      onClick={(e) => {
+                        if (e.shiftKey) window.getSelection()?.removeAllRanges();
+                        pick(i, e.shiftKey);
+                      }}
                       className={cn(
-                        "flex min-w-0 flex-[1_1_260px] items-center gap-3",
+                        "flex min-w-0 flex-[1_1_260px] cursor-pointer select-none items-center gap-3",
                         !pkg.active && "opacity-50",
-                        editing && "cursor-pointer",
                       )}
                     >
                       <div aria-hidden className="w-[72px] flex-none">
@@ -565,7 +579,7 @@ export function ShopPackagesScreen() {
                         </span>
                       </div>
                     </div>
-                    <div className={cn("flex flex-wrap items-center gap-2", editing && "hidden")}>
+                    <div className="flex flex-wrap items-center gap-2">
                       <OrderArrows name={pkg.name} first={i === 0} last={i === list.length - 1} onMove={(dir) => void move(i, dir)} />
                       <Toggle
                         label={<span className="sr-only">Show {pkg.name} on the order page</span>}
@@ -576,6 +590,12 @@ export function ShopPackagesScreen() {
                         aria-busy={busy === pkg.id || undefined}
                         onChange={(e) => void toggle(pkg, e.target.checked)}
                       />
+                      <Button size="sm" variant="ghost" onClick={() => openMove([pkg.id])} aria-label={`Move ${pkg.name} to another kitchen`}>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ArrowRightLeft aria-hidden size={15} strokeWidth={1.75} />
+                          Move
+                        </span>
+                      </Button>
                       <Button size="sm" variant="ghost" href={`${PACKAGE_LIST}/${pkg.id}`} aria-label={`Edit ${pkg.name}`}>
                         Edit
                       </Button>
@@ -583,6 +603,15 @@ export function ShopPackagesScreen() {
                   </li>
                 ))}
               </ul>
+
+              {pickedHere.length > 0 && (
+                <>
+                  {/* Wide screens: sticks to the bottom of the window while the list is in view. */}
+                  <div className="sticky bottom-4 z-20 max-lg:hidden">{selectionBar(false)}</div>
+                  {/* Phones: takes the place of the bottom navigation until nothing is ticked. */}
+                  <AdminActionBar>{selectionBar(true)}</AdminActionBar>
+                </>
+              )}
             </>
           )}
         </>
@@ -591,7 +620,7 @@ export function ShopPackagesScreen() {
       <Dialog
         open={moveOpen}
         onClose={() => !bulkBusy && setMoveOpen(false)}
-        title={`Move ${itemsWord(pickedHere.length)} to another kitchen`}
+        title={moveIds.length === 1 ? `Move ${list?.find((p) => p.id === moveIds[0])?.name ?? "this item"} to another kitchen` : `Move ${itemsWord(moveIds.length)} to another kitchen`}
         description="They show under that kitchen's tab on the order page. Past orders keep the name they were placed with."
         confirmLabel="Move"
         cancelLabel="Cancel"
