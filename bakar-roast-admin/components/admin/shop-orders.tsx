@@ -182,10 +182,25 @@ function OrderCard({ order, onChanged }: { order: ShopOrderAdmin; onChanged: () 
 
 export function ShopOrdersScreen() {
   const [tab, setTab] = useState<Tab>("AWAITING_PAYMENT");
-  const { data, loading, error, reload } = useAdminQuery(
-    (token) => shopAdminListOrders(token, tab),
-    [tab],
-  );
+  // Both lists load up front, so switching tabs shows orders straight away. A switch then
+  // refreshes that tab quietly in the background (the list stays on screen meanwhile).
+  const awaiting = useAdminQuery((token) => shopAdminListOrders(token, "AWAITING_PAYMENT"), []);
+  const confirmed = useAdminQuery((token) => shopAdminListOrders(token, "CONFIRMED"), []);
+  const { data, loading, error, reload } = tab === "CONFIRMED" ? confirmed : awaiting;
+  // Confirming a payment moves the order across, so refresh both lists.
+  const reloadBoth = () => {
+    void awaiting.reload();
+    void confirmed.reload();
+  };
+  const switchTo = (next: Tab) => {
+    if (next === tab) return;
+    setTab(next);
+    void (next === "CONFIRMED" ? confirmed : awaiting).reload();
+  };
+  const counts: Record<Tab, number | undefined> = {
+    AWAITING_PAYMENT: awaiting.data?.length,
+    CONFIRMED: confirmed.data?.length,
+  };
   const today = klToday();
 
   return (
@@ -205,13 +220,16 @@ export function ShopOrdersScreen() {
             type="button"
             role="tab"
             aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => switchTo(t.key)}
             className={cn(
               "inline-flex min-h-11 items-center rounded-full border px-5 font-semibold transition-colors",
               tab === t.key ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
             )}
           >
             {t.label}
+            {counts[t.key] !== undefined && (
+              <span className={cn("ml-2 tabular-nums", tab === t.key ? "text-ink/60" : "text-cream-faint")}>{counts[t.key]}</span>
+            )}
           </button>
         ))}
       </div>
@@ -259,7 +277,7 @@ export function ShopOrdersScreen() {
                 </ul>
               </div>
               {day.orders.map((o) => (
-                <OrderCard key={o.id} order={o} onChanged={reload} />
+                <OrderCard key={o.id} order={o} onChanged={reloadBoth} />
               ))}
             </section>
           ))}
@@ -270,7 +288,7 @@ export function ShopOrdersScreen() {
           {[...data]
             .sort((a, b) => Number(!!b.customerPaidAt && b.status === "AWAITING_PAYMENT") - Number(!!a.customerPaidAt && a.status === "AWAITING_PAYMENT"))
             .map((o) => (
-              <OrderCard key={o.id} order={o} onChanged={reload} />
+              <OrderCard key={o.id} order={o} onChanged={reloadBoth} />
             ))}
         </div>
       )}
