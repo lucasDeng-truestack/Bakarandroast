@@ -222,8 +222,15 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
   const { run } = useAdmin();
   const { upload, uploading } = useUpload();
   // "Add an add-on" on the list opens /new?kind=ADDON.
-  const startKind: ShopItemKind = useSearchParams()?.get("kind") === "ADDON" ? "ADDON" : "PACKAGE";
-  const [base, setBase] = useState(() => toDraft(pkg, startKind));
+  // "Add an item" on a kitchen's tab opens /new?kind=ADDON&kitchen=<name>; "Add a kitchen" uses kitchen=new.
+  const params = useSearchParams();
+  const startKind: ShopItemKind = params?.get("kind") === "ADDON" ? "ADDON" : "PACKAGE";
+  const startKitchen = pkg ? null : params?.get("kitchen");
+  const [base, setBase] = useState(() => {
+    const draft = toDraft(pkg, startKind);
+    if (startKitchen === "new") return { ...draft, caterer: "" };
+    return startKitchen && kitchens.some((k) => k.name === startKitchen) ? { ...draft, caterer: startKitchen } : draft;
+  });
   const [d, setD] = useState(base);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<{ title: string; help?: string } | null>(null);
@@ -236,7 +243,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
   const { leaveTo, setLeaveTo, leave } = useLeaveGuard(dirty);
   const name = pkg?.name ?? "this new package";
   // Typing a kitchen that is not on the menu yet.
-  const [newKitchen, setNewKitchen] = useState(false);
+  const [newKitchen, setNewKitchen] = useState(startKitchen === "new");
 
   const set = (patch: Partial<Draft>) => {
     setD((cur) => ({ ...cur, ...patch }));
@@ -285,7 +292,7 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
         : await run((t) => shopAdminCreatePackage(t, input));
       setBase(toDraft(saved));
       setD(toDraft(saved));
-      leave(menuHref(saved.kind, { done: pkg ? "saved" : "added", name: saved.name }));
+      leave(menuHref(saved.caterer, { done: pkg ? "saved" : "added", name: saved.name }));
     } catch (err) {
       setSaving(false);
       if (isSessionGone(err)) return;
@@ -301,16 +308,16 @@ function Editor({ pkg, kitchens }: { pkg?: ShopPackageAdmin; kitchens: { name: s
     setDeleteError(null);
     try {
       await run((t) => shopAdminDeletePackage(t, pkg.id));
-      leave(menuHref(pkg.kind, { done: "deleted", name: pkg.name }));
+      leave(menuHref(pkg.caterer, { done: "deleted", name: pkg.name }));
     } catch (err) {
       setDeleting(false);
       if (isSessionGone(err)) return;
-      if (err instanceof ApiError && err.status === 404) leave(menuHref(pkg.kind));
+      if (err instanceof ApiError && err.status === 404) leave(menuHref(pkg.caterer));
       else setDeleteError(describeError(err));
     }
   };
 
-  const back = menuHref(base.kind);
+  const back = menuHref(base.caterer || SHOP_CATERER_DEFAULT);
   const discard = () => (dirty ? setLeaveTo(back) : leave(back));
 
   const actions = (bar: boolean) => (

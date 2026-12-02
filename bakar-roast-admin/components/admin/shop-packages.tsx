@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Package, Plus, RefreshCw, Store, Utensils } from "lucide-react";
 import {
   shopAdminListPackages,
   shopAdminReorderPackages,
   shopAdminUpdatePackage,
+  SHOP_CATERER_DEFAULT,
   type ShopItemKind,
   type ShopPackageAdmin,
 } from "@/lib/shop-api";
@@ -26,16 +28,110 @@ import { useAdminQuery } from "@/components/admin/use-admin-query";
 
 export const PACKAGE_LIST = "/admin/shop-packages";
 
-/** The menu list on the tab for this kind, with an optional "done" message for it to show. */
-export function menuHref(kind: ShopItemKind, done?: { done: string; name: string }): string {
+/** The menu list on this kitchen's tab, with an optional "done" message for it to show. */
+export function menuHref(kitchen: string, done?: { done: string; name: string }): string {
   const q = new URLSearchParams();
-  if (kind === "ADDON") q.set("tab", "addons");
+  if (kitchen !== SHOP_CATERER_DEFAULT) q.set("kitchen", kitchen);
   if (done) {
     q.set("done", done.done);
     q.set("name", done.name);
   }
   const qs = q.toString();
   return qs ? `${PACKAGE_LIST}?${qs}` : PACKAGE_LIST;
+}
+
+/** Opens the editor for a new item: in a kitchen, or with "Add a new kitchen" already chosen. */
+export function newItemHref(kind: ShopItemKind, kitchen: string | "new"): string {
+  const q = new URLSearchParams();
+  if (kind === "ADDON") q.set("kind", "ADDON");
+  if (kitchen !== SHOP_CATERER_DEFAULT) q.set("kitchen", kitchen);
+  const qs = q.toString();
+  return `${PACKAGE_LIST}/new${qs ? `?${qs}` : ""}`;
+}
+
+/**
+ * One "Add" button with a short menu: what can be added on this kitchen's tab, and a new kitchen.
+ * Closes on Escape, on a click outside, or when a choice is made.
+ */
+function AddMenu({ kitchen, ours }: { kitchen: string; ours: boolean }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    wrap.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const choices = [
+    ...(ours
+      ? [
+          { href: newItemHref("PACKAGE", kitchen), label: "Package", hint: "A set spread, with a list of what is included", Icon: Package },
+          { href: newItemHref("ADDON", kitchen), label: "Single item", hint: "One dish, side or cake. Orders on its own or with a package", Icon: Utensils },
+        ]
+      : [{ href: newItemHref("ADDON", kitchen), label: "Item", hint: `Something ${kitchen} makes`, Icon: Utensils }]),
+    { href: newItemHref("ADDON", "new"), label: "New kitchen", hint: "A caterer or bakery, with its own tab", Icon: Store },
+  ];
+
+  return (
+    <div ref={wrap} className="relative">
+      <Button size="sm" ref={button} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="inline-flex items-center gap-2">
+          <Plus aria-hidden size={16} strokeWidth={1.75} />
+          Add
+          <ChevronDown aria-hidden size={16} className={cn("transition-transform", open && "rotate-180")} />
+        </span>
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Add to the menu"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const items = [...(wrap.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+            const i = items.indexOf(document.activeElement as HTMLElement);
+            items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+          }}
+          className="absolute left-0 top-full z-30 mt-1.5 grid w-[320px] lg:left-auto lg:right-0 max-w-[calc(100vw-32px)] gap-0.5 rounded-card-sm border border-cream-faint bg-ink-raised p-1.5 shadow-[0_12px_32px_rgb(40_30_20/0.16)] animate-fade-in"
+        >
+          {choices.map(({ href, label, hint, Icon }, i) => (
+            <Link
+              key={label}
+              href={href}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={cn(
+                "flex items-start gap-3 rounded-[10px] px-2.5 py-2 text-cream no-underline outline-none hover:bg-ember/10 focus-visible:bg-ember/10",
+                i === choices.length - 1 && "mt-1 border-t border-ink-line pt-2.5",
+              )}
+            >
+              <Icon aria-hidden size={18} className="mt-0.5 flex-none text-ember" />
+              <span className="grid">
+                <span className="font-semibold">{label}</span>
+                <span className="type-small text-cream-muted">{hint}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** What the editor reports back after it leaves (?done=…&name=…). */
@@ -47,9 +143,9 @@ function doneNotice(done: string | null, name: string): Notice {
 }
 
 /**
- * The Bakar & Roast menu, in two tabs: packages and add-ons, each in menu order. Each row has its
+ * The Bakar & Roast menu, one tab per kitchen (ours first), each in menu order. Each row has its
  * cover photo and price, arrows to move it within its tab, a switch for showing it, and Edit.
- * Adding, editing and deleting happen on the editor screen. The tab lives in the URL (?tab=addons).
+ * Adding, editing and deleting happen on the editor screen. The tab lives in the URL (?kitchen=…).
  */
 export function ShopPackagesScreen() {
   const params = useSearchParams();
@@ -57,22 +153,24 @@ export function ShopPackagesScreen() {
   const serial = useSerial();
   const q = useAdminQuery((t) => shopAdminListPackages(t), []);
   const router = useRouter();
-  const tab: ShopItemKind = params.get("tab") === "addons" ? "ADDON" : "PACKAGE";
   const [notice, setNotice] = useState<Notice>(() => doneNotice(params.get("done"), params.get("name") ?? "the item"));
   const [busy, setBusy] = useState<string | null>(null);
 
+  const all = q.data;
+  // Kitchens in menu order: ours first, then where each one's first item sits.
+  const kitchens = all
+    ? [SHOP_CATERER_DEFAULT, ...new Set(all.map((p) => p.caterer).filter((c) => c !== SHOP_CATERER_DEFAULT))]
+    : [SHOP_CATERER_DEFAULT];
+  const asked = params.get("kitchen");
+  const kitchen = asked && kitchens.includes(asked) ? asked : SHOP_CATERER_DEFAULT;
+  const ours = kitchen === SHOP_CATERER_DEFAULT;
+  const list = all?.filter((p) => p.caterer === kitchen);
+  const countOf = (k: string) => all?.filter((p) => p.caterer === k).length;
+
   // The message was read; drop it from the URL so a reload does not repeat it.
   useEffect(() => {
-    if (params.get("done")) window.history.replaceState(null, "", menuHref(tab));
-  }, [params, tab]);
-
-  const all = q.data;
-  const list = all?.filter((p) => (p.kind === "ADDON") === (tab === "ADDON"));
-  const counts = {
-    PACKAGE: all?.filter((p) => p.kind !== "ADDON").length,
-    ADDON: all?.filter((p) => p.kind === "ADDON").length,
-  };
-  const noun = tab === "ADDON" ? "add-on" : "package";
+    if (params.get("done")) window.history.replaceState(null, "", menuHref(kitchen));
+  }, [params, kitchen]);
 
   const toggle = async (pkg: ShopPackageAdmin, on: boolean) => {
     setNotice(null);
@@ -115,7 +213,7 @@ export function ShopPackagesScreen() {
     <AdminPage
       eyebrow="Bakar & Roast"
       title="Menu"
-      lead="Everything customers can order on the order page. Packages and add-ons each have their own tab there too. Each item says who cooks it."
+      lead="Everything customers can order, one tab per kitchen, as on the order page. Add a kitchen to give a caterer or bakery its own tab."
       actions={
         <>
           <Button size="sm" variant="ghost" onClick={() => void q.reload()} loading={q.loading && list !== undefined} loadingLabel="Refreshing">
@@ -124,12 +222,7 @@ export function ShopPackagesScreen() {
               Refresh
             </span>
           </Button>
-          <Button size="sm" href={tab === "ADDON" ? `${PACKAGE_LIST}/new?kind=ADDON` : `${PACKAGE_LIST}/new`}>
-            <span className="inline-flex items-center gap-2">
-              <Plus aria-hidden size={16} strokeWidth={1.75} />
-              {tab === "ADDON" ? "Add an add-on" : "Add a package"}
-            </span>
-          </Button>
+          <AddMenu kitchen={kitchen} ours={ours} />
         </>
       }
     >
@@ -139,27 +232,28 @@ export function ShopPackagesScreen() {
         </Banner>
       )}
 
-      <div role="tablist" aria-label="Menu" className="flex flex-wrap gap-2">
-        {(["PACKAGE", "ADDON"] as const).map((kind) => {
-          const on = tab === kind;
+      <div role="tablist" aria-label="Kitchens" className="flex flex-wrap gap-2">
+        {kitchens.map((k) => {
+          const on = kitchen === k;
+          const count = countOf(k);
           return (
             <button
-              key={kind}
+              key={k}
               type="button"
               role="tab"
               aria-selected={on}
               onClick={() => {
                 setNotice(null);
-                router.replace(menuHref(kind), { scroll: false });
+                router.replace(menuHref(k), { scroll: false });
               }}
               className={cn(
-                "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold transition-colors",
+                "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-left font-semibold transition-colors",
                 on ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
               )}
             >
-              {kind === "ADDON" ? "Add-ons" : "Packages"}
-              {counts[kind] !== undefined && (
-                <span className={cn("tabular-nums", on ? "text-ink/70" : "text-cream-muted")}>{counts[kind]}</span>
+              {k}
+              {count !== undefined && (
+                <span className={cn("tabular-nums", on ? "text-ink/70" : "text-cream-muted")}>{count}</span>
               )}
             </button>
           );
@@ -181,24 +275,20 @@ export function ShopPackagesScreen() {
           {q.error ? <LoadError onRetry={q.reload} /> : null}
           {list.length === 0 ? (
             <EmptyState
-              title={tab === "ADDON" ? "No add-ons yet." : "No packages yet."}
+              title="Nothing on the menu yet."
               action={
-                <Button size="sm" variant="cream" href={tab === "ADDON" ? `${PACKAGE_LIST}/new?kind=ADDON` : `${PACKAGE_LIST}/new`}>
-                  {tab === "ADDON" ? "Add an add-on" : "Add a package"}
+                <Button size="sm" variant="cream" href={newItemHref("PACKAGE", kitchen)}>
+                  Add a package
                 </Button>
               }
             >
-              {tab === "ADDON"
-                ? "Add-ons are extras customers can order on their own or with a package."
-                : "Add one so customers have something to order."}
+              Add one so customers have something to order.
             </EmptyState>
           ) : (
             <>
               {list.every((p) => !p.active) && (
-                <Banner tone="error" title={`Every ${noun} is hidden.`}>
-                  {tab === "ADDON"
-                    ? "Customers see no add-ons until one is shown."
-                    : "Customers see no packages until one is shown."}
+                <Banner tone="error" title={`Everything from ${kitchen} is hidden.`}>
+                  Customers do not see this kitchen until one of its items is shown.
                 </Banner>
               )}
               <ul className="m-0 grid list-none gap-2 p-0">
@@ -212,14 +302,19 @@ export function ShopPackagesScreen() {
                         <MenuPhoto url={pkg.images[0]} alt="" sizes="72px" className="h-[54px] rounded-[10px]" />
                       </div>
                       <div className="grid min-w-0 gap-0.5">
-                        <b className="[overflow-wrap:anywhere]">{pkg.name}</b>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <b className="[overflow-wrap:anywhere]">{pkg.name}</b>
+                          {ours && pkg.kind === "ADDON" && (
+                            <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ember">
+                              Single item
+                            </span>
+                          )}
+                        </span>
                         <span className="text-sm">
                           <b className="tabular-nums">{formatRM(moneyCents(pkg.price) ?? 0)}</b>
                           {pkg.tagline ? <span className="text-cream-muted"> · {pkg.tagline}</span> : null}
                         </span>
                         <span className="text-[14px] text-cream-muted">
-                          {pkg.caterer}
-                          {" · "}
                           {pkg.images.length === 0 ? "No photo yet" : pkg.images.length === 1 ? "1 photo" : `${pkg.images.length} photos`}
                           {pkg.kind === "ADDON" && pkg.includes.length === 0
                             ? null

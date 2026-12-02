@@ -29,7 +29,6 @@ import {
   type ShopAvailability,
   type ShopConfigPublic,
   type ShopFulfilmentType,
-  type ShopItemKind,
   type ShopPackagePublic,
   type ShopPaymentChoice,
 } from "@/lib/shop-api";
@@ -472,31 +471,30 @@ export function OrderFlow({
       : `Pickup in ${config.pickupArea}`;
   const canPlace = avail.ordersOpen && !noOpenDays;
 
-  // The menu has two tabs, packages and add-ons; each tab is grouped by who cooks it (in the
-  // configured order). The tabs show only when both kinds are on the menu.
-  const [menuTab, setMenuTab] = useState<ShopItemKind>("PACKAGE");
-  const hasAddons = config.packages.some((p) => p.kind === "ADDON");
-  const hasPackages = config.packages.some((p) => p.kind !== "ADDON");
-  const showTabs = hasAddons && hasPackages;
-  const tab: ShopItemKind = showTabs ? menuTab : hasAddons ? "ADDON" : "PACKAGE";
-  const groups = useMemo(() => {
+  // One tab per kitchen (ours first, in the configured order). Each tab shows that kitchen's
+  // packages as large cards, then its add-ons. The tabs show once there is more than one kitchen.
+  const kitchens = useMemo(() => {
     const names = [...new Set([...config.caterers, ...config.packages.map((p) => p.caterer)])];
     return names
-      .map((caterer) => ({
-        caterer,
-        items: config.packages.filter((p) => p.caterer === caterer && (p.kind === "ADDON") === (tab === "ADDON")),
-      }))
-      .filter((g) => g.items.length > 0);
-  }, [config.caterers, config.packages, tab]);
-  // Caterer names only once there is more than one kitchen in the tab.
-  const showCaterers = groups.length > 1;
+      .map((caterer) => {
+        const items = config.packages.filter((p) => p.caterer === caterer);
+        return {
+          caterer,
+          packages: items.filter((p) => p.kind !== "ADDON"),
+          addons: items.filter((p) => p.kind === "ADDON"),
+        };
+      })
+      .filter((k) => k.packages.length + k.addons.length > 0);
+  }, [config.caterers, config.packages]);
+  const [menuTab, setMenuTab] = useState<string | null>(null);
+  const showTabs = kitchens.length > 1;
+  const kitchen = kitchens.find((k) => k.caterer === menuTab) ?? kitchens[0];
   const festive = useMemo(() => isFestive(), []);
-  const addonsLabel = festive ? "Christmas add-ons" : "Add-ons";
-  /** How many of a kind are in the cart, for the count on its tab. */
-  const inCart = (kind: ShopItemKind) =>
+  /** How many of a kitchen's items are in the cart, for the count on its tab. */
+  const inCart = (caterer: string) =>
     cart.reduce((n, it) => {
       const p = config.packages.find((x) => x.key === it.packageKey);
-      return p && (p.kind === "ADDON") === (kind === "ADDON") ? n + it.quantity : n;
+      return p?.caterer === caterer ? n + it.quantity : n;
     }, 0);
 
   const packageCard = (p: ShopPackagePublic) => {
@@ -643,30 +641,25 @@ export function OrderFlow({
                   </p>
                 )}
                 {showTabs && (
-                  <div role="tablist" aria-label="The menu" className="flex flex-wrap gap-2">
-                    {(["PACKAGE", "ADDON"] as const).map((kind) => {
-                      const on = tab === kind;
-                      const count = inCart(kind);
+                  <div role="tablist" aria-label="Kitchens" className="flex flex-wrap gap-2">
+                    {kitchens.map((k, i) => {
+                      const on = kitchen?.caterer === k.caterer;
+                      const count = inCart(k.caterer);
                       return (
                         <button
-                          key={kind}
+                          key={k.caterer}
                           type="button"
                           role="tab"
-                          id={`menu-tab-${kind}`}
+                          id={`menu-tab-${i}`}
                           aria-selected={on}
                           aria-controls="menu-panel"
-                          onClick={() => setMenuTab(kind)}
+                          onClick={() => setMenuTab(k.caterer)}
                           className={cn(
-                            "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold transition-colors",
+                            "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-left font-semibold transition-colors",
                             on ? "border-cream bg-cream text-ink" : "border-cream-faint text-cream hover:border-ember",
                           )}
                         >
-                          {kind === "ADDON" && festive && (
-                            <span className={on ? "text-ink" : "text-pine"}>
-                              <TreeMark size={16} />
-                            </span>
-                          )}
-                          {kind === "ADDON" ? addonsLabel : "Packages"}
+                          {k.caterer}
                           {count > 0 && (
                             <span className="rounded-full bg-ember px-2 py-0.5 text-[13px] leading-none text-ink">{count}</span>
                           )}
@@ -675,24 +668,36 @@ export function OrderFlow({
                     })}
                   </div>
                 )}
-                <div
-                  id="menu-panel"
-                  role={showTabs ? "tabpanel" : undefined}
-                  aria-labelledby={showTabs ? `menu-tab-${tab}` : undefined}
-                  className="grid gap-6"
-                >
-                  {tab === "ADDON" && (
-                    <p className="m-0 text-cream-muted">Order them on their own or with a package.</p>
-                  )}
-                  {groups.map((g) => (
-                    <section key={g.caterer} aria-label={g.caterer} className="grid gap-5">
-                      {showCaterers && (
-                        <h3 className="m-0 border-b border-ink-line pb-2 text-xl font-semibold text-cream">{g.caterer}</h3>
-                      )}
-                      <div className="grid items-start gap-4 sm:grid-cols-2">{g.items.map(packageCard)}</div>
-                    </section>
-                  ))}
-                </div>
+                {kitchen && (
+                  <div
+                    id="menu-panel"
+                    role={showTabs ? "tabpanel" : undefined}
+                    aria-labelledby={showTabs ? `menu-tab-${kitchens.indexOf(kitchen)}` : undefined}
+                    className="grid gap-8"
+                  >
+                    {kitchen.packages.length > 0 && (
+                      <div className="grid items-start gap-4 sm:grid-cols-2">{kitchen.packages.map(packageCard)}</div>
+                    )}
+                    {kitchen.addons.length > 0 && (
+                      <section aria-label={kitchen.packages.length > 0 ? "Add-ons" : kitchen.caterer} className="grid gap-4">
+                        {kitchen.packages.length > 0 && (
+                          <div className="grid gap-1">
+                            <h3 className="m-0 flex items-center gap-2 text-xl font-semibold text-cream">
+                              {festive && (
+                                <span className="text-pine">
+                                  <TreeMark size={18} />
+                                </span>
+                              )}
+                              {festive ? "Christmas add-ons" : "Add-ons"}
+                            </h3>
+                            <p className="m-0 text-[15px] text-cream-muted">Order them on their own or with a package.</p>
+                          </div>
+                        )}
+                        <div className="grid items-start gap-4 sm:grid-cols-2">{kitchen.addons.map(packageCard)}</div>
+                      </section>
+                    )}
+                  </div>
+                )}
                 {/* The order panel shows this on a wide screen. */}
                 {errors.cart && <Banner tone="error" title={errors.cart} className="lg:hidden" />}
               </div>
