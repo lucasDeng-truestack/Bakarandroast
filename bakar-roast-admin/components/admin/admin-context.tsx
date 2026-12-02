@@ -13,6 +13,9 @@ export type AdminContextValue = {
   /** Bun Theory orders not yet delivered, null until the first count arrives. Polled every 60s. */
   ordersPending: number | null;
   refreshOrdersPending: () => void;
+  /** Bakar & Roast orders whose customer tapped Payment made, null until the first count. Polled every 60s. */
+  shopToConfirm: number | null;
+  refreshShopToConfirm: () => void;
   /**
    * Call the API with the token. A 401 ends the session (keys cleared, off to the login with
    * "Your session ended") and the promise rejects; every other error is the caller's.

@@ -25,10 +25,10 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 /** Today in Malaysia, YYYY-MM-DD, to match fulfilment dates. */
-const klToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+export const klToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
 
 /** Confirmed orders by cooking day, each with a count of every item to prepare that day. */
-function byDay(orders: ShopOrderAdmin[]) {
+export function byDay(orders: ShopOrderAdmin[]) {
   const days = new Map<string, ShopOrderAdmin[]>();
   for (const o of orders) days.set(o.fulfilmentDate, [...(days.get(o.fulfilmentDate) ?? []), o]);
   return [...days].map(([date, list]) => {
@@ -189,7 +189,14 @@ function OrderCard({ order, house, onChanged }: { order: ShopOrderAdmin; house: 
 }
 
 export function ShopOrdersScreen() {
-  const [tab, setTab] = useState<Tab>("AWAITING_PAYMENT");
+  // Home links here with ?tab=confirmed. The admin renders on the client only, so reading the
+  // address in the first render is safe.
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "confirmed"
+      ? "CONFIRMED"
+      : "AWAITING_PAYMENT",
+  );
+  const { refreshShopToConfirm } = useAdmin();
   const { house } = useHouseKitchen();
   // Both lists load up front, so switching tabs shows orders straight away. A switch then
   // refreshes that tab quietly in the background (the list stays on screen meanwhile).
@@ -198,6 +205,7 @@ export function ShopOrdersScreen() {
   const { data, loading, error, reload } = tab === "CONFIRMED" ? confirmed : awaiting;
   // Confirming a payment moves the order across, so refresh both lists.
   const reloadBoth = () => {
+    refreshShopToConfirm();
     void awaiting.reload();
     void confirmed.reload();
   };

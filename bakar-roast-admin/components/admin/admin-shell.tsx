@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowUpRight, Ellipsis, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Ellipsis, X } from "lucide-react";
 import { ordersPendingCount } from "@/lib/bun-theory-api";
+import { shopAdminListOrders } from "@/lib/shop-api";
 import {
   clearSession,
   EXPIRED_PATH,
@@ -23,15 +24,46 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { AdminContext, type AdminContextValue, type TopBar } from "@/components/admin/admin-context";
 import { PendingBadge } from "@/components/admin/admin-page";
 import { Logo } from "@/components/ui/logo";
-import { ADMIN_NAV, currentItem, isCurrent, TAB_HREFS, type AdminNavItem } from "@/components/admin/nav";
+import {
+  ADMIN_HOME,
+  ADMIN_NAV,
+  ADMIN_SETTINGS,
+  currentGroup,
+  currentItem,
+  isCurrent,
+  TAB_ITEMS,
+  type AdminNavGroup,
+  type AdminNavItem,
+} from "@/components/admin/nav";
 
-type Counts = { ordersPending: number | null };
+type Counts = { ordersPending: number | null; shopToConfirm: number | null };
 
 /** The badge on one menu item, or nothing. */
 function NavBadge({ item, counts, className }: { item: AdminNavItem; counts: Counts; className?: string }) {
   if (item.badge === "orders")
     return <PendingBadge count={counts.ordersPending} label="not delivered" className={className} />;
+  if (item.badge === "shopToConfirm")
+    return <PendingBadge count={counts.shopToConfirm} label="payments to check" className={className} />;
   return null;
+}
+
+/** Everything waiting in one brand, for its folded group header. */
+const groupCount = (g: AdminNavGroup, counts: Counts) =>
+  g.items.reduce(
+    (n, i) => n + ((i.badge === "orders" ? counts.ordersPending : i.badge === "shopToConfirm" ? counts.shopToConfirm : 0) ?? 0),
+    0,
+  );
+
+const OPEN_KEY = "admin.nav.open";
+/** Which brand groups are unfolded, remembered on this device. Bakar & Roast starts open. */
+function readOpen(): Record<string, boolean> {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(OPEN_KEY) ?? "null");
+    if (saved && typeof saved === "object") return saved as Record<string, boolean>;
+  } catch {
+    // Private mode or a bad value: fall through to the default.
+  }
+  return { "bakar-roast": true };
 }
 
 const POLL_MS = 60_000;
@@ -67,6 +99,7 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
   const router = useRouter();
   const pathname = usePathname() ?? "/admin";
   const [ordersPending, setOrdersPending] = useState<number | null>(null);
+  const [shopToConfirm, setShopToConfirm] = useState<number | null>(null);
   const [topBar, setTopBar] = useState<TopBar | null>(null);
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const [hasActionBar, setHasActionBar] = useState(false);
@@ -100,11 +133,24 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
     );
   }, [run]);
 
+  // Bakar & Roast orders the customer says are paid: the owner's first job of the day.
+  const refreshShopToConfirm = useCallback(() => {
+    if (gone.current) return;
+    run((t) => shopAdminListOrders(t, "AWAITING_PAYMENT")).then(
+      (list) => setShopToConfirm(list.filter((o) => o.customerPaidAt).length),
+      () => {},
+    );
+  }, [run]);
+
   useEffect(() => {
-    refreshOrdersPending();
-    const t = setInterval(refreshOrdersPending, POLL_MS);
+    const tick = () => {
+      refreshOrdersPending();
+      refreshShopToConfirm();
+    };
+    tick();
+    const t = setInterval(tick, POLL_MS);
     return () => clearInterval(t);
-  }, [refreshOrdersPending]);
+  }, [refreshOrdersPending, refreshShopToConfirm]);
 
   useEffect(() => setDrawer(false), [pathname]);
 
@@ -120,20 +166,22 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
       admin: session.admin,
       ordersPending,
       refreshOrdersPending,
+      shopToConfirm,
+      refreshShopToConfirm,
       run,
       signOut,
       setTopBar,
       actionSlot,
       setHasActionBar,
     }),
-    [session, ordersPending, refreshOrdersPending, run, signOut, actionSlot],
+    [session, ordersPending, refreshOrdersPending, shopToConfirm, refreshShopToConfirm, run, signOut, actionSlot],
   );
-  const counts: Counts = { ordersPending };
+  const counts: Counts = { ordersPending, shopToConfirm };
 
   const section = currentItem(pathname);
-  // The phone header shows the count for the group you are in: requests in Catering, orders in The Bun Theory.
-  const groupBadge = ADMIN_NAV.find((g) => section && g.items.includes(section))?.items.find((i) => i.badge);
-  const onTab = TAB_HREFS.some((h) => isCurrent(pathname, h));
+  // The phone header shows the count for the brand you are in.
+  const groupBadge = currentGroup(pathname)?.items.find((i) => i.badge);
+  const onTab = TAB_ITEMS.some((i) => isCurrent(pathname, i.href));
 
   return (
     <AdminContext.Provider value={value}>
@@ -179,9 +227,7 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
             hasActionBar && "hidden",
           )}
         >
-          {ADMIN_NAV[0].items
-            .filter((i) => TAB_HREFS.includes(i.href))
-            .map((item) => {
+          {TAB_ITEMS.map((item) => {
               const current = isCurrent(pathname, item.href);
               const Icon = item.icon;
               return (
@@ -199,7 +245,7 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
                   <NavBadge item={item} counts={counts} className="absolute left-[calc(50%+6px)] top-1" />
                 </Link>
               );
-            })}
+          })}
           <button
             type="button"
             onClick={() => setDrawer(true)}
@@ -229,6 +275,49 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
   );
 }
 
+const ROW = "flex min-h-11 items-center justify-between gap-2 rounded-[12px] px-3 font-semibold no-underline transition-colors";
+
+/** One link in the menu: the current page gets the raised pill and the ember edge. */
+function NavLink({ item, pathname, counts }: { item: AdminNavItem; pathname: string; counts: Counts }) {
+  const Icon = item.icon;
+  if (item.external) {
+    return (
+      <a href={item.href} target="_blank" rel="noreferrer" className={cn(ROW, "text-cream-muted hover:bg-ink-raised/60 hover:text-cream")}>
+        <span className="inline-flex min-w-0 items-center gap-3">
+          <Icon aria-hidden size={20} strokeWidth={1.6} className="flex-none" />
+          {item.label}
+          <span className="sr-only">(opens in a new tab)</span>
+        </span>
+        <ArrowUpRight aria-hidden size={16} strokeWidth={1.6} className="flex-none text-cream-faint" />
+      </a>
+    );
+  }
+  const current = isCurrent(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        ROW,
+        current
+          ? "bg-ink-raised text-cream shadow-[inset_3px_0_0_theme(colors.ember.DEFAULT)]"
+          : "text-cream-muted hover:bg-ink-raised/60 hover:text-cream",
+      )}
+    >
+      <span className="inline-flex min-w-0 items-center gap-3">
+        <Icon aria-hidden size={20} strokeWidth={1.6} className={cn("flex-none", current && "text-ember")} />
+        {item.label}
+      </span>
+      <NavBadge item={item} counts={counts} />
+    </Link>
+  );
+}
+
+/**
+ * The menu: Home, then one folding group per brand (so the two Orders and two Menus are never on
+ * screen without their brand's name above them), then the POS link, Settings and the signed-in user.
+ * The group you are in is always open; the others remember how you left them.
+ */
 function SideNav({
   pathname,
   counts,
@@ -241,62 +330,85 @@ function SideNav({
   onSignOut: () => void;
 }) {
   const { admin } = session;
+  const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
+  const here = currentGroup(pathname)?.id;
+  const toggle = (id: string) =>
+    setOpen((cur) => {
+      const next = { ...cur, [id]: !(cur[id] ?? false) };
+      try {
+        window.localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+      } catch {
+        // Not remembered this time; the menu still works.
+      }
+      return next;
+    });
+  const brands = ADMIN_NAV.filter((g) => g.items.some((i) => !i.external));
+  const others = ADMIN_NAV.filter((g) => !brands.includes(g)).flatMap((g) => g.items);
+
   return (
-    <nav aria-label="Admin" className="flex min-h-full flex-1 flex-col gap-0.5 px-3 pb-4 pt-3">
-      <Link
-        href="/admin"
-        aria-label="Bakar & Roast admin, home"
-        className="flex w-fit px-3 no-underline"
-      >
-        <Logo priority className="h-[84px]" />
+    <nav aria-label="Admin" className="flex min-h-full flex-1 flex-col gap-1 px-3 pb-4 pt-3">
+      <Link href="/admin" aria-label="Bakar & Roast admin, home" className="flex w-fit px-3 no-underline">
+        <Logo priority className="h-[72px]" />
       </Link>
-      <p className="m-0 px-3 pb-1 text-xs text-cream-faint">Admin</p>
-      {ADMIN_NAV.map((g) => (
-        <div key={g.group} className="grid gap-0.5">
-          <p className="type-admin-meta m-0 px-3 pb-1.5 pt-3.5 text-cream-faint">{g.group}</p>
-          {g.items.map((item) => {
-            const Icon = item.icon;
-            if (item.external) {
-              return (
+      <div className="mt-2 grid gap-0.5">
+        <NavLink item={ADMIN_HOME} pathname={pathname} counts={counts} />
+      </div>
+
+      {brands.map((g) => {
+        const isOpen = g.id === here || (open[g.id] ?? false);
+        const waiting = groupCount(g, counts);
+        return (
+          <div key={g.id} className="mt-2 grid gap-0.5 border-t border-ink-line pt-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`nav-${g.id}`}
+                // The brand you are in stays open, so its button only folds the others.
+                disabled={g.id === here}
+                onClick={() => toggle(g.id)}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] px-3 text-left font-bold text-cream transition-colors enabled:hover:bg-ink-raised/60"
+              >
+                <ChevronDown
+                  aria-hidden
+                  size={16}
+                  strokeWidth={2}
+                  className={cn("flex-none text-cream-faint transition-transform duration-200", !isOpen && "-rotate-90")}
+                />
+                <span className="min-w-0 flex-1 truncate">{g.group}</span>
+                {!isOpen && waiting > 0 && <PendingBadge count={waiting} label="waiting" />}
+              </button>
+              {g.site && (
                 <a
-                  key={item.href}
-                  href={item.href}
+                  href={g.site}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-[12px] px-3 font-semibold text-cream-muted no-underline transition-colors hover:text-cream"
+                  title={`Open the ${g.group.replace(/^The /, "")} website`}
+                  aria-label={`Open the ${g.group.replace(/^The /, "")} website (opens in a new tab)`}
+                  className="grid size-11 flex-none place-items-center rounded-[12px] text-cream-faint transition-colors hover:bg-ink-raised/60 hover:text-cream"
                 >
-                  <span className="inline-flex min-w-0 items-center gap-3">
-                    <Icon aria-hidden size={20} strokeWidth={1.6} className="flex-none" />
-                    {item.label}
-                    <span className="sr-only">(opens in a new tab)</span>
-                  </span>
-                  <ArrowUpRight aria-hidden size={16} strokeWidth={1.6} className="flex-none text-cream-faint" />
+                  <ArrowUpRight aria-hidden size={18} strokeWidth={1.6} />
                 </a>
-              );
-            }
-            const current = isCurrent(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  "flex min-h-11 items-center justify-between gap-2 rounded-[12px] px-3 font-semibold no-underline transition-colors",
-                  current
-                    ? "bg-ink-raised text-cream shadow-[inset_3px_0_0_theme(colors.ember.DEFAULT)]"
-                    : "text-cream-muted hover:text-cream",
-                )}
-              >
-                <span className="inline-flex min-w-0 items-center gap-3">
-                  <Icon aria-hidden size={20} strokeWidth={1.6} className={cn("flex-none", current && "text-ember")} />
-                  {item.label}
-                </span>
-                <NavBadge item={item} counts={counts} />
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+              )}
+            </div>
+            {isOpen && (
+              <div id={`nav-${g.id}`} className="grid gap-0.5 motion-safe:animate-fade-in">
+                {g.items.map((item) => (
+                  <NavLink key={item.href} item={item} pathname={pathname} counts={counts} />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      <div className="mt-2 grid gap-0.5 border-t border-ink-line pt-2">
+        {others.map((item) => (
+          <NavLink key={item.href} item={item.external ? { ...item, label: "Weekend Grill POS" } : item} pathname={pathname} counts={counts} />
+        ))}
+        <NavLink item={ADMIN_SETTINGS} pathname={pathname} counts={counts} />
+      </div>
+
       <div className="mt-auto flex items-center gap-3 border-t border-ink-line px-3 pt-3.5">
         <span
           aria-hidden
@@ -306,15 +418,13 @@ function SideNav({
         </span>
         <div className="min-w-0">
           <b className="block truncate">{admin.displayName || admin.email}</b>
-          <div className="flex gap-3.5">
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="inline-flex min-h-11 items-center font-semibold text-cream-muted underline"
-            >
-              Sign out
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex min-h-11 items-center font-semibold text-cream-muted underline"
+          >
+            Sign out
+          </button>
         </div>
       </div>
     </nav>

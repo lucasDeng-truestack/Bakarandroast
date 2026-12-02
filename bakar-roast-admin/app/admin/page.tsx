@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { HomeScreen } from "@/components/admin/home-screen";
 
-// The admin home is the Bakar & Roast shop orders list.
+// The admin home: today's jobs, earnings and shortcuts.
 export default function AdminHome() {
-  redirect("/admin/shop-orders");
+  return <HomeScreen />;
 }
