@@ -51,7 +51,8 @@ function errMessage(err: unknown): string {
 /** One numbered step of the setup: what it is for, then its controls. */
 function Step({ n, title, lead, children }: { n: number; title: string; lead: string; children: ReactNode }) {
   return (
-    <section className="grid gap-5 rounded-card-md bg-ink-raised p-4 sm:p-6">
+    // The id is the target of the At a glance links; the scroll margin clears the phone top bar.
+    <section id={`step-${n}`} className="grid scroll-mt-24 gap-5 rounded-card-md bg-ink-raised p-4 sm:p-6">
       <div className="flex items-start gap-4">
         <span
           aria-hidden
@@ -596,6 +597,58 @@ function ChangedDays({
   );
 }
 
+/** The current setup in three lines, each a link down to the step that changes it. */
+function Glance({ schedule }: { schedule: ShopSchedule }) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+  const open = !schedule.ordersOpenDate || schedule.ordersOpenDate <= today;
+  const slots = previewSlots(schedule.defaultHours.start, schedule.defaultHours.end, schedule.slotMinutes);
+  const upcoming = schedule.days.filter((d) => d.date >= today);
+  const closed = upcoming.filter((d) => d.closed).length;
+  const changed = upcoming.filter((d) => !d.closed && (d.serveStart || d.serveEnd)).length;
+  const items = [
+    {
+      n: 1,
+      label: "Ordering",
+      value: open ? "Open now" : `Opens ${formatDateLabel(schedule.ordersOpenDate as string)}`,
+      sub: `First cooking day ${formatDateLabel(schedule.earliestDate)}`,
+      hot: !open,
+    },
+    {
+      n: 2,
+      label: "Time slots",
+      value: `${timeLabel(schedule.defaultHours.start)} – ${timeLabel(schedule.defaultHours.end)}`,
+      sub: `${slots.length} ${slots.length === 1 ? "slot" : "slots"} a day`,
+      hot: slots.length === 0,
+    },
+    {
+      n: 3,
+      label: "Days off and changes",
+      value: closed === 0 ? "No days off" : `${closed} ${closed === 1 ? "day" : "days"} off`,
+      sub: changed === 0 ? "Every open day has the usual hours" : `${changed} ${changed === 1 ? "day has" : "days have"} different hours`,
+      hot: false,
+    },
+  ];
+  return (
+    <nav aria-label="Schedule at a glance" className="grid gap-3 sm:grid-cols-3">
+      {items.map((it) => (
+        <a
+          key={it.n}
+          href={`#step-${it.n}`}
+          className={cn(
+            "grid content-start gap-1 rounded-card-sm border bg-ink-raised p-4 text-cream no-underline transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-ember motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+            it.hot ? "border-ember" : "border-cream-faint",
+          )}
+        >
+          <span className="type-admin-meta text-cream-faint">{it.label}</span>
+          <b className="text-xl">{it.value}</b>
+          <span className="text-[14px] text-cream-muted">{it.sub}</span>
+          <span className="mt-1 text-[14px] font-semibold text-ember">Change in step {it.n} ↓</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function ShopScheduleScreen() {
   const { data, error, reload } = useAdminQuery((t) => shopAdminGetSchedule(t), []);
 
@@ -603,7 +656,7 @@ export function ShopScheduleScreen() {
     <AdminPage
       title="Schedule"
       eyebrow="Bakar & Roast"
-      lead="Set up ordering in three steps: when customers can order, your time slots, then any days off. All dates and times are Malaysia time (GMT+8)."
+      lead="When customers can order, your time slots, and any days off. Tap a card to jump to its step. All dates and times are Malaysia time (GMT+8)."
     >
       {data === undefined ? (
         error ? (
@@ -617,6 +670,7 @@ export function ShopScheduleScreen() {
         )
       ) : (
         <div className="grid gap-5">
+          <Glance schedule={data} />
           <Setup schedule={data} onSaved={reload} />
           <DaysOff schedule={data} onChanged={reload} />
         </div>

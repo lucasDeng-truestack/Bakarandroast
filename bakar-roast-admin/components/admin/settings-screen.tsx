@@ -119,25 +119,30 @@ export function SettingsScreen() {
       <div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
           aria-label="Settings sections"
-          className="grid content-start gap-0.5 rounded-card-sm border border-ink-line bg-ink-soft px-2 py-3.5 lg:sticky lg:top-6"
+          // A side list on laptop. On phone it is one row of pills (sections and Team), so the
+          // settings themselves start on the first screen; the "managed elsewhere" links are in the menu.
+          className={cn(
+            "lg:sticky lg:top-6 lg:grid lg:content-start lg:gap-0.5 lg:rounded-card-sm lg:border lg:border-ink-line lg:bg-ink-soft lg:px-2 lg:py-3.5",
+            "max-lg:-mx-4 max-lg:flex max-lg:gap-2 max-lg:overflow-x-auto max-lg:px-4 max-lg:pb-1 max-lg:[scrollbar-width:none]",
+          )}
         >
-          <p className={GROUP_LABEL}>{BRANDS[brand].label}</p>
+          <p className={cn(GROUP_LABEL, "max-lg:hidden")}>{BRANDS[brand].label}</p>
           {BRANDS[brand].sections.map((s) => (
             <SectionLink key={s.id} href={hrefFor(brand, s.id)} current={!team && s.id === section}>
               {s.label}
             </SectionLink>
           ))}
-          <p className={cn(GROUP_LABEL, "mt-3 border-t border-ink-line pt-3.5")}>People, all brands</p>
+          <p className={cn(GROUP_LABEL, "mt-3 border-t border-ink-line pt-3.5 max-lg:hidden")}>People, all brands</p>
           <SectionLink href={hrefFor(brand, TEAM)} current={team}>
             Team
           </SectionLink>
-          <p className={cn(GROUP_LABEL, "mt-3 border-t border-ink-line pt-3.5")}>Managed elsewhere</p>
+          <p className={cn(GROUP_LABEL, "mt-3 border-t border-ink-line pt-3.5 max-lg:hidden")}>Managed elsewhere</p>
           {BRANDS[brand].elsewhere.map((e) => (
             <Link
               key={e.href}
               href={e.href}
               {...(/^https?:/.test(e.href) ? { target: "_blank", rel: "noreferrer" } : {})}
-              className={cn(ROW, "justify-between text-cream-muted hover:text-cream")}
+              className={cn(ROW, "justify-between text-cream-muted hover:text-cream max-lg:hidden")}
             >
               {e.label}
               <ArrowUpRight aria-hidden size={16} strokeWidth={1.6} className="flex-none text-cream-faint" />
@@ -192,9 +197,15 @@ function SectionLink({ href, current, children }: { href: string; current: boole
       href={href}
       scroll={false}
       aria-current={current ? "page" : undefined}
-      className={cn(ROW, current ? "bg-ink-raised text-cream" : "text-cream-muted hover:text-cream")}
+      className={cn(
+        ROW,
+        "max-lg:flex-none max-lg:whitespace-nowrap max-lg:rounded-full max-lg:border max-lg:px-5",
+        current
+          ? "bg-ink-raised text-cream max-lg:border-cream max-lg:bg-cream max-lg:text-ink"
+          : "text-cream-muted hover:text-cream max-lg:border-cream-faint max-lg:text-cream",
+      )}
     >
-      <span aria-hidden className={cn("h-2 w-2 flex-none rounded-full", current ? "bg-ember" : "bg-transparent")} />
+      <span aria-hidden className={cn("h-2 w-2 flex-none rounded-full max-lg:hidden", current ? "bg-ember" : "bg-transparent")} />
       {children}
     </Link>
   );
