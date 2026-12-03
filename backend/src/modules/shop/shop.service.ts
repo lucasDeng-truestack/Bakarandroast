@@ -557,13 +557,13 @@ export class ShopService {
   }
 
   async markPayment(id: string, dto: MarkShopPaymentDto): Promise<ShopOrderAdmin> {
-    const order = await this.prisma.shopOrder.findUnique({ where: { id } });
+    const order = await this.prisma.shopOrder.findUnique({ where: { id }, include: { items: true } });
     if (!order) throw new NotFoundException('Order not found.');
     if (order.status === 'CANCELLED') {
       throw new ConflictException('This order was cancelled.');
     }
     const now = new Date();
-    const data: Prisma.ShopOrderUpdateInput =
+    const data: Prisma.ShopOrderUpdateManyMutationInput =
       dto.stage === 'FULL'
         ? {
             status: 'PAID',
@@ -571,7 +571,18 @@ export class ShopService {
             depositPaidAt: order.depositPaidAt ?? now,
           }
         : { status: 'DEPOSIT_PAID', depositPaidAt: order.depositPaidAt ?? now };
-    await this.prisma.shopOrder.update({ where: { id }, data });
+    const target = dto.stage === 'FULL' ? 'PAID' : 'DEPOSIT_PAID';
+    // Guarded on the status, so only the tap that changes it emails the customer (a double tap
+    // sends one). Moving a fully paid order back to deposit is a correction: no email.
+    const { count } = await this.prisma.shopOrder.updateMany({
+      where: { id, status: { notIn: ['CANCELLED', target] } },
+      data,
+    });
+    if (count === 1 && !(target === 'DEPOSIT_PAID' && order.status === 'PAID')) {
+      void this.paymentSettings().then(({ pickupAddress }) =>
+        this.email.shopPaymentConfirmed(order, dto.stage, order.type === 'PICKUP' ? pickupAddress : null),
+      );
+    }
     return this.getAdminOrder(id);
   }
 

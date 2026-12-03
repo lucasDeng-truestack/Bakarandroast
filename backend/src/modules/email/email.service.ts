@@ -14,6 +14,7 @@ import {
   ownerReceiptUploadedEmail,
   shopOwnerNewOrderEmail,
   shopOwnerPaymentMadeEmail,
+  shopPaymentConfirmedEmail,
   signInCodeEmail,
   type EmailBrand,
   type EmailContent as Content,
@@ -87,6 +88,31 @@ export class EmailService {
   /** Shop owner alert: the customer tapped "Payment made". */
   shopOwnerPaymentMade(order: ShopOrderWithItems): Promise<void> {
     return this.toShopOwner('shopOwnerPaymentMade', order, shopOwnerPaymentMadeEmail(order));
+  }
+
+  /** Customer: the owner confirmed their payment. Skipped when the order has no email. */
+  async shopPaymentConfirmed(
+    order: ShopOrderWithItems,
+    stage: 'DEPOSIT' | 'FULL',
+    pickupAddress: string | null,
+  ): Promise<void> {
+    const ctx = `[shopPaymentConfirmed ${order.reference}]`;
+    try {
+      if (!this.resend) {
+        this.logger.log(`Email skipped (not configured) ${ctx}`);
+        return;
+      }
+      const to = order.customerEmail?.trim();
+      if (!to) {
+        this.logger.log(`Email skipped (no customer email) ${ctx}`);
+        return;
+      }
+      const content = shopPaymentConfirmedEmail(order, this.siteUrl, stage, pickupAddress);
+      const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
+      if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
+    } catch (err) {
+      this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private async toShopOwner(kind: string, order: ShopOrderWithItems, content: Content): Promise<void> {

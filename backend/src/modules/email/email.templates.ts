@@ -445,3 +445,48 @@ export function shopOwnerPaymentMadeEmail(o: ShopOrderWithItems): EmailContent {
     cta(shopAdminLink(), 'Confirm payment'),
   ]);
 }
+
+/**
+ * Customer: the owner confirmed the money arrived (the deposit, or the whole amount). Links to the
+ * order's thank-you page; pickup orders get the pickup address.
+ */
+export function shopPaymentConfirmedEmail(
+  o: ShopOrderWithItems,
+  site: string,
+  stage: 'DEPOSIT' | 'FULL',
+  pickupAddress: string | null,
+): EmailContent {
+  const items = o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', ');
+  const paid = stage === 'FULL' ? o.total : o.amountDue;
+  const balance = stage === 'FULL' ? null : o.total.minus(o.amountDue);
+  const rows: Row[] = [
+    ['Reference', o.reference],
+    ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
+    ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
+    [o.type === 'DELIVERY' ? 'Deliver to' : 'Pick up at', o.type === 'DELIVERY'
+      ? [o.addressLine1, o.addressLine2, [o.postcode, o.city].filter(Boolean).join(' '), o.state].filter(Boolean).join(', ')
+      : pickupAddress],
+    ['Items', items],
+    ['Total', `RM ${o.total.toFixed(2)}`],
+    [stage === 'FULL' ? 'Paid in full' : 'Deposit received', `RM ${paid.toFixed(2)}`],
+    ['Balance', balance && balance.gt(0) ? `RM ${balance.toFixed(2)}` : null],
+  ];
+  const line =
+    stage === 'FULL'
+      ? 'We have received your payment in full. Your order is confirmed.'
+      : 'We have received your deposit. Your order is confirmed.';
+  const wa = `${whatsappBase()}?text=${encodeURIComponent(`Hi Bakar & Roast, about my order ${o.reference}.`)}`;
+  return build(`Payment confirmed: order ${o.reference}`, [
+    para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
+    para(
+      `${line} We will be in touch on WhatsApp before the day.`,
+      `${line} We will be in touch on WhatsApp before the day.`,
+    ),
+    summary(rows),
+    cta(`${site}/thank-you/${encodeURIComponent(o.accessToken)}`, 'View your order'),
+    para(
+      `Questions? <a href="${escapeHtml(wa)}">Message us on WhatsApp</a> with your reference.`,
+      `Questions? Message us on WhatsApp with your reference: ${wa}`,
+    ),
+  ]);
+}
