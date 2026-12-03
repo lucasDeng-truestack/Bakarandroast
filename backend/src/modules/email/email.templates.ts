@@ -523,18 +523,18 @@ export function shopOrderCancelledEmail(o: ShopOrderWithItems, site: string): Em
 }
 
 /**
- * Customer: their order was placed. Sent to the email typed at checkout (not the account's), with
- * the link back to the pay page, which opens the thank-you page once they have paid.
+ * Customer: they tapped "Payment made". We have the order and are checking the payment; the
+ * payment-confirmed email follows once the owner confirms. Sent to the email typed at checkout.
  */
 export function shopOrderReceivedEmail(o: ShopOrderWithItems, site: string): EmailContent {
   const items = o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', ');
   const wa = `${whatsappBase()}?text=${encodeURIComponent(`Hi Bakar & Roast, here is my payment receipt for order ${o.reference}.`)}`;
   const due = `RM ${o.amountDue.toFixed(2)}`;
-  return build(`Order received: ${o.reference}`, [
+  return build(`We have your order ${o.reference}`, [
     para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
     para(
-      `We have your order <strong>${escapeHtml(o.reference)}</strong>. To confirm it, pay <strong>${escapeHtml(due)}</strong> ${o.paymentChoice === 'FULL' ? '(in full)' : '(half now)'} and send us the receipt on WhatsApp. Your order page has our payment details.`,
-      `We have your order ${o.reference}. To confirm it, pay ${due} ${o.paymentChoice === 'FULL' ? '(in full)' : '(half now)'} and send us the receipt on WhatsApp. Your order page has our payment details.`,
+      `Thank you. We have your order <strong>${escapeHtml(o.reference)}</strong> and are checking your payment of <strong>${escapeHtml(due)}</strong>. We will email you again once it is confirmed.`,
+      `Thank you. We have your order ${o.reference} and are checking your payment of ${due}. We will email you again once it is confirmed.`,
     ),
     summary([
       ['Reference', o.reference],
@@ -542,12 +542,12 @@ export function shopOrderReceivedEmail(o: ShopOrderWithItems, site: string): Ema
       ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
       ['Items', items],
       ['Total', `RM ${o.total.toFixed(2)}`],
-      [o.paymentChoice === 'FULL' ? 'To pay' : 'To pay now (half)', due],
+      [o.paymentChoice === 'FULL' ? 'Paid' : 'Paid now (half)', due],
     ]),
-    cta(`${site}/order/${encodeURIComponent(o.accessToken)}`, 'Open your order'),
     para(
-      `Paid already? <a href="${escapeHtml(wa)}">WhatsApp us the receipt</a>.`,
-      `Paid already? WhatsApp us the receipt: ${wa}`,
+      `To help us confirm faster, <a href="${escapeHtml(wa)}">WhatsApp us your receipt</a> if you have not yet.`,
+      `To help us confirm faster, WhatsApp us your receipt if you have not yet: ${wa}`,
     ),
+    cta(`${site}/thank-you/${encodeURIComponent(o.accessToken)}`, 'View your order'),
   ]);
 }

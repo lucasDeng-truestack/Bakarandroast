@@ -374,10 +374,8 @@ export class ShopService {
           include: { items: true },
         });
         if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
-        // Owner alert and the customer's copy; neither blocks or fails the order. A replayed submit
-        // returns the first order above without reaching here, so each is sent once.
-        void this.houseKitchen().then((houseKitchen) => this.email.shopOwnerNewOrder({ ...created, houseKitchen }));
-        void this.email.shopOrderReceived(created);
+        // No email yet: the owner and the customer hear about the order once the customer taps
+        // "Payment made" (markCustomerPaid). Until then it is only an unpaid draft at its link.
         return { reference: created.reference, accessToken: created.accessToken };
       } catch (e) {
         // Reference / accessToken collision: retry with fresh identifiers.
@@ -473,11 +471,13 @@ export class ShopService {
         where: { id: order.id, customerPaidAt: null },
         data: { customerPaidAt: new Date() },
       });
-      // Only the tap that recorded it sends the owner alert, so a double tap sends one email.
+      // Only the tap that recorded it sends the emails, so a double tap sends one of each: the
+      // owner's "check your bank" alert and the customer's "we have your order".
       if (count === 1) {
         void this.houseKitchen().then((houseKitchen) =>
           this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [], houseKitchen }),
         );
+        void this.email.shopOrderReceived({ ...order, items: order.items ?? [] });
       }
     }
     return this.getPublicOrder(accessToken);

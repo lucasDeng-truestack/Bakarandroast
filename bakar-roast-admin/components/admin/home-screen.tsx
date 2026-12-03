@@ -72,10 +72,9 @@ export function HomeScreen() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "numeric", hour12: false }).format(new Date()));
   const dateLine = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
-  const orders = all.data;
-  const awaiting = orders?.filter((o) => o.status === "AWAITING_PAYMENT") ?? [];
-  const toCheck = awaiting.filter((o) => o.customerPaidAt);
-  const notPaidYet = awaiting.length - toCheck.length;
+  // An order nobody has said they paid for is left out, as on the Orders screen.
+  const orders = all.data?.filter((o) => o.status !== "AWAITING_PAYMENT" || o.customerPaidAt);
+  const toCheck = orders?.filter((o) => o.status === "AWAITING_PAYMENT") ?? [];
   const days = confirmed.data ? byDay(confirmed.data) : undefined;
   const next = days?.[0];
 
@@ -106,18 +105,12 @@ export function HomeScreen() {
         <LoadError onRetry={all.reload} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Tile
               label="Payments to check"
               value={loading ? "–" : (shopToConfirm ?? toCheck.length)}
               sub={toCheck.length > 0 ? "Customer says paid. Check your bank." : "Nothing to confirm"}
               hot={toCheck.length > 0}
-              href="/admin/shop-orders"
-            />
-            <Tile
-              label="Not paid yet"
-              value={loading ? "–" : notPaidYet}
-              sub="Ordered, waiting for payment"
               href="/admin/shop-orders"
             />
             <Tile

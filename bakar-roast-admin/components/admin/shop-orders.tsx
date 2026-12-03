@@ -24,7 +24,7 @@ import { useHouseKitchen } from "@/components/admin/shop-packages";
 
 type Tab = "AWAITING_PAYMENT" | "CONFIRMED";
 const TABS: { key: Tab; label: string }[] = [
-  { key: "AWAITING_PAYMENT", label: "Awaiting payment" },
+  { key: "AWAITING_PAYMENT", label: "Pending confirmation" },
   { key: "CONFIRMED", label: "Confirmed" },
 ];
 
@@ -220,7 +220,7 @@ function OrderCard({
                   void act("deposit", `${order.reference}: deposit confirmed. It is under Confirmed now.`, (t) => shopAdminMarkPayment(t, order.id, "DEPOSIT"))
                 }
               >
-                Got the deposit · {formatRm(order.amountDue)}
+                Received half · {formatRm(order.amountDue)}
               </Button>
             )}
             <Button
@@ -241,9 +241,9 @@ function OrderCard({
             >
               {order.status === "DEPOSIT_PAID"
                 ? parseFloat(balanceOf(order)) > 0
-                  ? `Got the balance · ${formatRm(balanceOf(order))}`
+                  ? `Balance received · ${formatRm(balanceOf(order))}`
                   : "Mark as paid in full"
-                : `Got it all · ${formatRm(order.total)}`}
+                : `Payment received · ${formatRm(order.total)}`}
             </Button>
           </div>
         )}
@@ -314,7 +314,11 @@ export function ShopOrdersScreen() {
   // refreshes that tab quietly in the background (the list stays on screen meanwhile).
   const awaiting = useAdminQuery((token) => shopAdminListOrders(token, "AWAITING_PAYMENT"), []);
   const confirmed = useAdminQuery((token) => shopAdminListOrders(token, "CONFIRMED"), []);
-  const { data, loading, error, reload } = tab === "CONFIRMED" ? confirmed : awaiting;
+  // Pending confirmation: only orders whose customer tapped "Payment made". An order nobody has
+  // said they paid for is not listed (it stays in the database and its link still works).
+  const pending = awaiting.data?.filter(claimed);
+  const { loading, error, reload } = tab === "CONFIRMED" ? confirmed : awaiting;
+  const data = tab === "CONFIRMED" ? confirmed.data : pending;
   // Confirming a payment moves the order across, so refresh both lists.
   const reloadBoth = () => {
     refreshShopToConfirm();
@@ -328,13 +332,12 @@ export function ShopOrdersScreen() {
     void (next === "CONFIRMED" ? confirmed : awaiting).reload();
   };
   const counts: Record<Tab, number | undefined> = {
-    AWAITING_PAYMENT: awaiting.data?.length,
+    AWAITING_PAYMENT: pending?.length,
     CONFIRMED: confirmed.data?.length,
   };
   const today = klToday();
   const shown = data?.filter((o) => matches(o, query));
-  const toCheck = shown?.filter(claimed) ?? [];
-  const unpaid = shown?.filter((o) => !claimed(o)) ?? [];
+  const toCheck = shown ?? [];
   const card = (o: ShopOrderAdmin) => <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} onNotice={setNotice} />;
 
   return (
@@ -344,7 +347,7 @@ export function ShopOrdersScreen() {
       lead={
         tab === "CONFIRMED"
           ? "Paid orders from today on, by day, with what to prepare and any balance to collect."
-          : "Orders that say paid come first. Check your bank, then confirm with one tap."
+          : "Customers who tapped Payment made. Check your bank, then tap Payment received or Received half."
       }
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -420,7 +423,7 @@ export function ShopOrdersScreen() {
             </Button>
           }
         >
-          Try a name, part of the phone number, or the reference (BR-…). {tab === "CONFIRMED" ? "It may still be under Awaiting payment." : "It may already be under Confirmed."}
+          Try a name, part of the phone number, or the reference (BR-…). {tab === "CONFIRMED" ? "It may still be under Pending confirmation." : "It may already be under Confirmed."}
         </EmptyState>
       ) : tab === "CONFIRMED" ? (
         <div className="grid gap-8">
@@ -465,13 +468,6 @@ export function ShopOrdersScreen() {
                 Check these payments
               </SectionTitle>
               <div className={GRID}>{toCheck.map(card)}</div>
-            </section>
-          )}
-          {unpaid.length > 0 && (
-            <section aria-label="Not paid yet" className="grid gap-3">
-              <SectionTitle count={unpaid.length}>Not paid yet</SectionTitle>
-              <p className="m-0 -mt-1 text-cream-muted">These customers ordered but have not said they paid. Nothing to do unless the money is already in your bank.</p>
-              <div className={GRID}>{unpaid.map(card)}</div>
             </section>
           )}
         </div>

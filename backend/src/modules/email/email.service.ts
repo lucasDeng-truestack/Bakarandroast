@@ -107,7 +107,7 @@ export class EmailService {
     }
   }
 
-  /** Customer: their order was placed. Goes to the email on the order, never the account's. */
+  /** Customer: they tapped "Payment made". Goes to the email on the order, never the account's. */
   async shopOrderReceived(order: ShopOrderWithItems): Promise<void> {
     const ctx = `[shopOrderReceived ${order.reference}]`;
     try {
