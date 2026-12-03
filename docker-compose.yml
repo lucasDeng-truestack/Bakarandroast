@@ -1,3 +1,8 @@
+# Fixed project name: Compose would otherwise name it after the folder, and the repo folder was
+# renamed (Bun-Theory to Bakarandroast). Keeping "bun-theory" keeps the existing local database
+# volume (bun-theory_bun_theory_pgdata).
+name: bun-theory
+
 services:
   postgres:
     image: postgres:15
