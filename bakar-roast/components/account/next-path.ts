@@ -3,7 +3,7 @@
 const BASE = "http://next.invalid";
 
 /**
- * Where `/account?next=` may send a customer after sign-in: the order flow or one saved order
+ * Where `/account?next=` may send a customer after sign-in: the order flow, or one saved order or its thank-you page,
  * on this site, nothing else (no open redirect). The URL parser resolves `..`, `\` and `//`
  * first, so the allow-list is tested on the path the browser would really open.
  * Returns the normalised path (with its query), or null.
@@ -18,6 +18,6 @@ export function safeNext(raw: unknown): string | null {
   }
   if (url.origin !== BASE) return null;
   const path = url.pathname;
-  if (path !== "/order" && !/^\/order\/[^/]+$/.test(path)) return null;
+  if (path !== "/order" && !/^\/(order|thank-you)\/[^/]+$/.test(path)) return null;
   return path + url.search;
 }
