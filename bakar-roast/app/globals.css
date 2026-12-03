@@ -392,12 +392,14 @@ summary::-webkit-details-marker {
    The pill reserves its full width at all times and reveals with clip-path, never width, so the
    paragraph never reflows as pills open — a width animation here changes the paragraph height,
    which the scroll-reveal reads back as progress and oscillates (the line count flickers). */
+/* A light glow in the page colour keeps the words readable over trail photos. One small blur
+   only (blurs are costly), and the paragraph is its own layer, so photos moving behind it never
+   make it redraw. */
 .lead-halo {
   text-shadow:
-    0 0 3px rgb(var(--ink)),
-    0 0 8px rgb(var(--ink)),
-    0 0 16px rgb(var(--ink)),
-    0 0 24px rgb(var(--ink));
+    0 0 2px rgb(var(--ink)),
+    0 0 10px rgb(var(--ink));
+  will-change: transform;
 }
 .lead-word {
   opacity: 0.14;
