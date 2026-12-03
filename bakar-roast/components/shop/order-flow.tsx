@@ -534,7 +534,7 @@ export function OrderFlow({
         <div className="grid gap-1 px-2">
           <div className="flex items-baseline justify-between gap-3">
             <b className="text-lg font-semibold text-cream">{p.name}</b>
-            <span className="text-ember">{formatRm(p.price)}</span>
+            <span className="shrink-0 whitespace-nowrap text-lg font-bold text-ember">{formatRm(p.price)}</span>
           </div>
           <span className="text-[14px] text-cream-muted">{p.tagline}</span>
         </div>
@@ -789,6 +789,7 @@ export function OrderFlow({
                       value={contact.email}
                       onChange={(e) => setContact({ ...contact, email: e.target.value })}
                       autoComplete="email"
+                      help="We email your order and payment updates here."
                     />
                   </div>
                   <Toggle

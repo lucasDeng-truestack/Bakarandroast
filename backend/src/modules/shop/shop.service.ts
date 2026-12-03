@@ -374,8 +374,10 @@ export class ShopService {
           include: { items: true },
         });
         if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
-        // Owner alert; never blocks or fails the order.
+        // Owner alert and the customer's copy; neither blocks or fails the order. A replayed submit
+        // returns the first order above without reaching here, so each is sent once.
         void this.houseKitchen().then((houseKitchen) => this.email.shopOwnerNewOrder({ ...created, houseKitchen }));
+        void this.email.shopOrderReceived(created);
         return { reference: created.reference, accessToken: created.accessToken };
       } catch (e) {
         // Reference / accessToken collision: retry with fresh identifiers.

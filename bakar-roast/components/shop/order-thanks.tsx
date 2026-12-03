@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, Copy, MapPin, MessageCircle, Truck } from "lucide-react";
+import { BadgeCheck, Copy, MapPin, MessageCircle, ReceiptText, Truck } from "lucide-react";
 import { Container } from "@/components/ui/band";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/headline";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { ShopOrderPage } from "@/lib/shop-api";
 import { forgetLastOrder, formatDateLabel, formatRm, slotLabel } from "@/lib/shop";
 import { isFestive } from "@/lib/season";
+import { waLink } from "@/lib/content";
 import { FestiveChip } from "@/components/festive";
 import { KeepOrder, OrderSummary, useOrderLinks } from "@/components/shop/order-parts";
 
@@ -29,6 +30,11 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
   const firstName = order.customerName.split(" ")[0];
   const cancelled = order.status === "CANCELLED";
   const confirmed = order.status === "DEPOSIT_PAID" || order.status === "PAID";
+  // Still being checked: the last step is sending us the transfer receipt on WhatsApp.
+  const awaiting = !cancelled && !confirmed;
+  const receiptLink = waLink(
+    `Hi Bakar & Roast, here is my payment receipt for order ${order.reference} (${formatRm(order.amountDue)}).`,
+  );
   const status = cancelled
     ? { label: "Cancelled", tone: "off" as const }
     : order.status === "PAID"
@@ -74,7 +80,7 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
                 <span>
                   {confirmed
                     ? "Your payment is confirmed and your order is in. We will be in touch on WhatsApp before the day."
-                    : "Thanks for your purchase. We have your order and are checking your payment now. We will confirm on WhatsApp shortly."}
+                    : "Thanks for your order. We are checking your payment and will confirm by WhatsApp and email."}
                 </span>
               </p>
             )}
@@ -88,16 +94,40 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
                 <Copy aria-hidden size={14} />
                 {linkCopied ? "Link copied" : "Copy order link"}
               </button>
-              <button
-                type="button"
-                onClick={messageUs}
-                className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
-              >
-                <MessageCircle aria-hidden size={14} />
-                Message us
-              </button>
+              {!awaiting && (
+                <button
+                  type="button"
+                  onClick={messageUs}
+                  className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-cream underline underline-offset-4 hover:text-ember"
+                >
+                  <MessageCircle aria-hidden size={14} />
+                  Message us
+                </button>
+              )}
             </div>
           </div>
+
+          {awaiting && (
+            <section className="grid gap-4 rounded-card-md border border-ember p-5 sm:p-6">
+              <div className="grid gap-1">
+                <span className="type-eyebrow text-ember">Last step</span>
+                <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-cream">
+                  <ReceiptText aria-hidden size={20} className="flex-none text-ember" />
+                  Send us your receipt on WhatsApp
+                </h2>
+                <p className="m-0 max-w-[60ch] text-cream-muted">
+                  Your order is received. Tap below to open WhatsApp with your order reference filled in, then attach
+                  the receipt or screenshot of your transfer and send it. We confirm as soon as we see it.
+                </p>
+              </div>
+              <Button href={receiptLink} target="_blank" rel="noreferrer" className="w-fit">
+                <span className="inline-flex items-center gap-2">
+                  <MessageCircle aria-hidden size={18} />
+                  WhatsApp the receipt
+                </span>
+              </Button>
+            </section>
+          )}
 
           {!cancelled && (
             <section className="grid gap-4 rounded-card-md border border-cream-faint p-5 sm:p-6">

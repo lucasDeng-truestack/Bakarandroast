@@ -590,8 +590,8 @@ export const accountCopy = {
   },
   checkout: {
     signedIn: (email: string) => `Signed in as ${email}. This order is saved to your account.`,
-    guestAsk: "Ordered with us before, or want to save your details?",
-    guestLink: "Sign in or create an account",
+    guestAsk: "No account needed. Have one?",
+    guestLink: "Sign in",
     seeAll: "My orders",
   },
 };

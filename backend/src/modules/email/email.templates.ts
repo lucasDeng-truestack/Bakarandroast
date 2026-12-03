@@ -521,3 +521,33 @@ export function shopOrderCancelledEmail(o: ShopOrderWithItems, site: string): Em
     cta(orderLink(site), 'Order again'),
   ]);
 }
+
+/**
+ * Customer: their order was placed. Sent to the email typed at checkout (not the account's), with
+ * the link back to the pay page, which opens the thank-you page once they have paid.
+ */
+export function shopOrderReceivedEmail(o: ShopOrderWithItems, site: string): EmailContent {
+  const items = o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', ');
+  const wa = `${whatsappBase()}?text=${encodeURIComponent(`Hi Bakar & Roast, here is my payment receipt for order ${o.reference}.`)}`;
+  const due = `RM ${o.amountDue.toFixed(2)}`;
+  return build(`Order received: ${o.reference}`, [
+    para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
+    para(
+      `We have your order <strong>${escapeHtml(o.reference)}</strong>. To confirm it, pay <strong>${escapeHtml(due)}</strong> ${o.paymentChoice === 'FULL' ? '(in full)' : '(half now)'} and send us the receipt on WhatsApp. Your order page has our payment details.`,
+      `We have your order ${o.reference}. To confirm it, pay ${due} ${o.paymentChoice === 'FULL' ? '(in full)' : '(half now)'} and send us the receipt on WhatsApp. Your order page has our payment details.`,
+    ),
+    summary([
+      ['Reference', o.reference],
+      ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
+      ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
+      ['Items', items],
+      ['Total', `RM ${o.total.toFixed(2)}`],
+      [o.paymentChoice === 'FULL' ? 'To pay' : 'To pay now (half)', due],
+    ]),
+    cta(`${site}/order/${encodeURIComponent(o.accessToken)}`, 'Open your order'),
+    para(
+      `Paid already? <a href="${escapeHtml(wa)}">WhatsApp us the receipt</a>.`,
+      `Paid already? WhatsApp us the receipt: ${wa}`,
+    ),
+  ]);
+}

@@ -15,6 +15,7 @@ import {
   shopOwnerNewOrderEmail,
   shopOwnerPaymentMadeEmail,
   shopOrderCancelledEmail,
+  shopOrderReceivedEmail,
   shopPaymentConfirmedEmail,
   signInCodeEmail,
   type EmailBrand,
@@ -101,6 +102,16 @@ export class EmailService {
     try {
       const content = shopPaymentConfirmedEmail(order, this.siteUrl, stage, pickupAddress);
       await this.toShopCustomer(ctx, order, content);
+    } catch (err) {
+      this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** Customer: their order was placed. Goes to the email on the order, never the account's. */
+  async shopOrderReceived(order: ShopOrderWithItems): Promise<void> {
+    const ctx = `[shopOrderReceived ${order.reference}]`;
+    try {
+      await this.toShopCustomer(ctx, order, shopOrderReceivedEmail(order, this.siteUrl));
     } catch (err) {
       this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
     }
