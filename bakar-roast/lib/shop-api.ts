@@ -125,7 +125,7 @@ export interface CreateShopOrderInput {
   paymentChoice: ShopPaymentChoice;
   customerName: string;
   customerPhone: string;
-  customerEmail?: string;
+  customerEmail: string;
   /** The total shown to the customer, "279.00". The server refuses the order if it has changed. */
   expectedTotal?: string;
   idempotencyKey?: string;

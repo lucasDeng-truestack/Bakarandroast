@@ -363,7 +363,7 @@ export class ShopService {
             timeSlot: dto.timeSlot,
             customerName: dto.customerName.trim(),
             customerPhone: normalisePhone(dto.customerPhone),
-            customerEmail: dto.customerEmail?.trim().toLowerCase() || null,
+            customerEmail: dto.customerEmail.trim().toLowerCase(),
             userId,
             subtotal,
             total,

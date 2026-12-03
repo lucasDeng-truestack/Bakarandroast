@@ -373,6 +373,8 @@ export function OrderFlow({
       e.slot = "That time is not available for the date you picked.";
     if (!contact.name.trim()) e.name = "Enter your name.";
     if (!isValidPhoneNumber(toE164(contact.phone) ?? "")) e.phone = "Enter a valid phone number.";
+    if (!contact.email.trim()) e.email = "Enter your email.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())) e.email = "Enter an email like you@example.com.";
     return e;
   }
 
@@ -401,7 +403,7 @@ export function OrderFlow({
       // An empty order belongs on the menu; anything else, the first checkout section to fix.
       if (e.cart) setView("menu");
       else if (e.date || e.slot) scrollToId("order-when");
-      else if (e.name || e.phone) scrollToId("order-details");
+      else if (e.name || e.phone || e.email) scrollToId("order-details");
       else scrollToId("order-method");
       return;
     }
@@ -426,7 +428,7 @@ export function OrderFlow({
         paymentChoice,
         customerName: contact.name,
         customerPhone: toE164(contact.phone) ?? contact.phone,
-        customerEmail: contact.email || undefined,
+        customerEmail: contact.email.trim(),
         expectedTotal: total,
         idempotencyKey: cartIdempotencyKey(),
       }, customer.status === "signed-in" ? customer.token : undefined);
@@ -784,10 +786,13 @@ export function OrderFlow({
                     />
                     <Field
                       label="Email"
-                      optional
                       type="email"
                       value={contact.email}
-                      onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                      onChange={(e) => {
+                        setContact({ ...contact, email: e.target.value });
+                        clearError("email");
+                      }}
+                      error={errors.email}
                       autoComplete="email"
                       help="We email your order and payment updates here."
                     />

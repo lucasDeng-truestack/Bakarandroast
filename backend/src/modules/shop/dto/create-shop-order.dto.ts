@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsEmail,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -107,13 +108,13 @@ export class CreateShopOrderDto {
   })
   customerPhone: string;
 
-  @IsOptional()
+  /** Required: order, payment and cancellation emails go here (never to the sign-in account). */
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsString()
+  @IsEmail({}, { message: 'Please enter a valid email.' })
   @MaxLength(160)
-  customerEmail?: string;
+  customerEmail: string;
 
   /**
    * The total the customer was shown, "279.00". When sent and it differs from the live total
