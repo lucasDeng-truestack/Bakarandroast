@@ -14,6 +14,7 @@ import {
   ownerReceiptUploadedEmail,
   shopOwnerNewOrderEmail,
   shopOwnerPaymentMadeEmail,
+  shopOrderCancelledEmail,
   shopPaymentConfirmedEmail,
   signInCodeEmail,
   type EmailBrand,
@@ -98,21 +99,35 @@ export class EmailService {
   ): Promise<void> {
     const ctx = `[shopPaymentConfirmed ${order.reference}]`;
     try {
-      if (!this.resend) {
-        this.logger.log(`Email skipped (not configured) ${ctx}`);
-        return;
-      }
-      const to = order.customerEmail?.trim();
-      if (!to) {
-        this.logger.log(`Email skipped (no customer email) ${ctx}`);
-        return;
-      }
       const content = shopPaymentConfirmedEmail(order, this.siteUrl, stage, pickupAddress);
-      const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
-      if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
+      await this.toShopCustomer(ctx, order, content);
     } catch (err) {
       this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  /** Customer: the owner cancelled their order. Skipped when the order has no email. */
+  async shopOrderCancelled(order: ShopOrderWithItems): Promise<void> {
+    const ctx = `[shopOrderCancelled ${order.reference}]`;
+    try {
+      await this.toShopCustomer(ctx, order, shopOrderCancelledEmail(order, this.siteUrl));
+    } catch (err) {
+      this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  private async toShopCustomer(ctx: string, order: ShopOrderWithItems, content: Content): Promise<void> {
+    if (!this.resend) {
+      this.logger.log(`Email skipped (not configured) ${ctx}`);
+      return;
+    }
+    const to = order.customerEmail?.trim();
+    if (!to) {
+      this.logger.log(`Email skipped (no customer email) ${ctx}`);
+      return;
+    }
+    const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
+    if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
   }
 
   private async toShopOwner(kind: string, order: ShopOrderWithItems, content: Content): Promise<void> {

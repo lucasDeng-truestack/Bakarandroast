@@ -587,16 +587,18 @@ export class ShopService {
   }
 
   async cancel(id: string, dto: CancelShopOrderDto): Promise<ShopOrderAdmin> {
-    const order = await this.prisma.shopOrder.findUnique({ where: { id } });
+    const order = await this.prisma.shopOrder.findUnique({ where: { id }, include: { items: true } });
     if (!order) throw new NotFoundException('Order not found.');
-    await this.prisma.shopOrder.update({
-      where: { id },
+    // Only the tap that cancels it emails the customer; cancelling again changes nothing.
+    const { count } = await this.prisma.shopOrder.updateMany({
+      where: { id, status: { not: 'CANCELLED' } },
       data: {
         status: 'CANCELLED',
         cancelledAt: new Date(),
         adminNotes: dto.reason?.trim() || order.adminNotes,
       },
     });
+    if (count === 1) void this.email.shopOrderCancelled(order);
     return this.getAdminOrder(id);
   }
 

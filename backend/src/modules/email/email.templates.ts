@@ -490,3 +490,34 @@ export function shopPaymentConfirmedEmail(
     ),
   ]);
 }
+
+/**
+ * Customer: the owner cancelled the order. Anyone who may have paid (the owner confirmed money,
+ * or the customer tapped Payment made) is told a refund is arranged on WhatsApp.
+ */
+export function shopOrderCancelledEmail(o: ShopOrderWithItems, site: string): EmailContent {
+  const items = o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', ');
+  const mayHavePaid = o.depositPaidAt != null || o.fullyPaidAt != null || o.customerPaidAt != null;
+  const wa = `${whatsappBase()}?text=${encodeURIComponent(`Hi Bakar & Roast, about my cancelled order ${o.reference}.`)}`;
+  const refund = mayHavePaid
+    ? 'If you have already paid, we will message you on WhatsApp to arrange your refund.'
+    : 'No payment is needed for this order.';
+  return build(`Order cancelled: ${o.reference}`, [
+    para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
+    para(
+      `Your order <strong>${escapeHtml(o.reference)}</strong> has been cancelled. ${refund}`,
+      `Your order ${o.reference} has been cancelled. ${refund}`,
+    ),
+    summary([
+      ['Reference', o.reference],
+      ['Was for', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
+      ['Items', items],
+      ['Total', `RM ${o.total.toFixed(2)}`],
+    ]),
+    para(
+      `Questions? <a href="${escapeHtml(wa)}">Message us on WhatsApp</a> with your reference.`,
+      `Questions? Message us on WhatsApp with your reference: ${wa}`,
+    ),
+    cta(orderLink(site), 'Order again'),
+  ]);
+}
