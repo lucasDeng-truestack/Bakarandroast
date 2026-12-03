@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, Copy, MapPin, MessageCircle, ReceiptText, Truck } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, Copy, MapPin, MessageCircle, Plus, ReceiptText, Truck } from "lucide-react";
 import { Container } from "@/components/ui/band";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/headline";
 import { Banner } from "@/components/ui/banner";
 import { cn } from "@/lib/utils";
 import type { ShopOrderPage } from "@/lib/shop-api";
-import { forgetLastOrder, formatDateLabel, formatRm, slotLabel } from "@/lib/shop";
+import { forgetLastOrder, formatDateLabel, formatRm, orderPath, slotLabel, thanksPath } from "@/lib/shop";
 import { isFestive } from "@/lib/season";
 import { waLink } from "@/lib/content";
 import { FestiveChip } from "@/components/festive";
@@ -49,6 +50,9 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pickupAddress)}`
     : null;
 
+  // Extra items go onto the original order (an add-on's own link adds to its original too).
+  const rootToken = order.addOnTo?.accessToken ?? order.accessToken;
+
   return (
     <Container className="grid max-w-[1200px] gap-6 pb-24 sm:gap-8 [&>*]:min-w-0">
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10 [&>*]:min-w-0">
@@ -82,6 +86,15 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
                     ? "Your payment is confirmed and your order is in. We will be in touch on WhatsApp before the day."
                     : "Thanks for your order. We are checking your payment and will confirm by WhatsApp and email."}
                 </span>
+              </p>
+            )}
+            {order.addOnTo && (
+              <p className="m-0 text-cream-muted">
+                Extra items for order{" "}
+                <Link href={thanksPath(order.addOnTo.accessToken)} className="font-semibold text-cream underline underline-offset-4 hover:text-ember">
+                  {order.addOnTo.reference}
+                </Link>
+                , on the same date and time.
               </p>
             )}
             {festive && !cancelled && <FestiveChip>Merry Christmas from all of us at Bakar &amp; Roast</FestiveChip>}
@@ -188,6 +201,60 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
                   </dl>
                   <p className="m-0 text-[15px] text-cream-muted">We will WhatsApp you the delivery fee before the day.</p>
                 </>
+              )}
+            </section>
+          )}
+
+          {!cancelled && (order.canAddMore || order.addOns.length > 0) && (
+            <section className="grid gap-4 rounded-card-md border border-cream-faint p-5 sm:p-6">
+              <div className="grid gap-1">
+                <h2 className="m-0 text-lg font-semibold text-cream">Want to add more?</h2>
+                <p className="m-0 max-w-[60ch] text-cream-muted">
+                  {order.canAddMore
+                    ? "Add extra items to this order. They come on the same date and time, and you pay only for the extras."
+                    : "It is too close to the day to add more online. Message us on WhatsApp and we will help."}
+                </p>
+              </div>
+              {order.addOns.length > 0 && (
+                <ul className="m-0 grid list-none gap-2 p-0">
+                  {order.addOns.map((a) => {
+                    const unpaid = a.status === "AWAITING_PAYMENT" && !a.customerPaid;
+                    const label =
+                      a.status === "CANCELLED"
+                        ? "Cancelled"
+                        : a.status === "PAID"
+                          ? "Paid in full"
+                          : a.status === "DEPOSIT_PAID"
+                            ? "Deposit received"
+                            : unpaid
+                              ? "Not paid yet"
+                              : "Confirming payment";
+                    return (
+                      <li key={a.reference}>
+                        <Link
+                          href={unpaid ? orderPath(a.accessToken) : thanksPath(a.accessToken)}
+                          className="flex items-center justify-between gap-3 rounded-card-sm border border-cream-faint px-4 py-3 text-cream no-underline hover:border-ember"
+                        >
+                          <span className="grid">
+                            <span className="font-semibold">Add-on {a.reference}</span>
+                            <span className="text-[14px] text-cream-muted">
+                              {formatRm(a.total)} · {label}
+                            </span>
+                          </span>
+                          <span className="text-[14px] font-semibold text-ember">{unpaid ? "Pay now" : "View"}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {order.canAddMore && (
+                <Button href={`${orderPath(rootToken)}/add`} variant="cream" className="w-fit">
+                  <span className="inline-flex items-center gap-2">
+                    <Plus aria-hidden size={18} />
+                    Add more to this order
+                  </span>
+                </Button>
               )}
             </section>
           )}

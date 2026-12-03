@@ -18,6 +18,14 @@ const money = (v: Prisma.Decimal): string => v.toFixed(2);
 export type ShopOrderRow = ShopOrder & {
   items?: ShopOrderItem[];
   receipts?: ShopReceipt[];
+  parent?: { reference: string; accessToken: string } | null;
+  addOns?: {
+    reference: string;
+    accessToken: string;
+    status: ShopOrder['status'];
+    total: Prisma.Decimal;
+    customerPaidAt: Date | null;
+  }[];
 };
 
 const toReceipt = (r: ShopReceipt): ShopReceiptView => ({
@@ -66,6 +74,14 @@ export function toShopOrderPublic(o: ShopOrderRow): ShopOrderPublic {
     fullyPaidAt: iso(o.fullyPaidAt),
     customerPaidAt: iso(o.customerPaidAt),
     holdUntil: iso(o.holdUntil),
+    addOnTo: o.parent ? { reference: o.parent.reference, accessToken: o.parent.accessToken } : null,
+    addOns: (o.addOns ?? []).map((a) => ({
+      reference: a.reference,
+      accessToken: a.accessToken,
+      status: a.status,
+      total: money(a.total),
+      customerPaid: a.customerPaidAt != null,
+    })),
     inAccount: o.userId != null,
     receipts: [...(o.receipts ?? [])]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())

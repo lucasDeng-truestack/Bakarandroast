@@ -804,6 +804,11 @@ model ShopOrder {
   /// "keep my time slot"). Null or past = not holding it. Claimed and paid orders hold their slot
   /// regardless; a cancelled order never does.
   holdUntil      DateTime?
+  /// Set on an add-on order: the order it adds to (same date, time, pickup or delivery and
+  /// contact). Add-ons never use a time slot of their own.
+  parentId       String?
+  parent         ShopOrder?  @relation("ShopOrderAddOns", fields: [parentId], references: [id], onDelete: SetNull)
+  addOns         ShopOrder[] @relation("ShopOrderAddOns")
   adminNotes     String?
   cancelledAt    DateTime?
   createdAt      DateTime           @default(now())
@@ -812,6 +817,7 @@ model ShopOrder {
   receipts       ShopReceipt[]
 
   @@index([status, createdAt])
+  @@index([parentId])
   @@index([fulfilmentDate, timeSlot])
   @@index([fulfilmentDate])
   @@index([customerPhone])

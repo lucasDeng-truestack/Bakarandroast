@@ -116,13 +116,17 @@ export function saveDraft(draft: OrderDraft) {
 }
 
 /** A stable key for this draft so a double-tap or retry returns the same order. */
+/** A fresh key that makes a repeated submit return the same order. */
+export function newIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `k_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+}
+
 export function cartIdempotencyKey(): string {
   let key = safeGet(IDEMP_KEY);
   if (!key) {
-    key =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `k_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    key = newIdempotencyKey();
     safeSet(IDEMP_KEY, key);
   }
   return key;

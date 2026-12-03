@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CalendarClock, MapPin, MessageCircle, Phone, Search, ShoppingBag, X } from "lucide-react";
+import { CalendarClock, MapPin, MessageCircle, Phone, Plus, Search, ShoppingBag, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   shopAdminCancel,
@@ -31,10 +31,31 @@ const TABS: { key: Tab; label: string }[] = [
 /** Today in Malaysia, YYYY-MM-DD, to match fulfilment dates. */
 export const klToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
 
-/** Confirmed orders by cooking day, each with a count of every item to prepare that day. */
+/** Each add-on right after the order it adds to (or where that order would be). */
+export function withAddOnsAfter(orders: ShopOrderAdmin[]): ShopOrderAdmin[] {
+  const rootOf = (o: ShopOrderAdmin) => o.addOnTo?.reference ?? o.reference;
+  const firstAt = new Map<string, number>();
+  orders.forEach((o, i) => {
+    if (!firstAt.has(rootOf(o))) firstAt.set(rootOf(o), i);
+  });
+  return orders
+    .map((o, i) => ({ o, i }))
+    .sort(
+      (a, b) =>
+        firstAt.get(rootOf(a.o))! - firstAt.get(rootOf(b.o))! ||
+        Number(!!a.o.addOnTo) - Number(!!b.o.addOnTo) ||
+        a.i - b.i,
+    )
+    .map(({ o }) => o);
+}
+
+/**
+ * Confirmed orders by cooking day, each with a count of every item to prepare that day. Add-ons
+ * are orders of their own on the same day, so their items count too.
+ */
 export function byDay(orders: ShopOrderAdmin[]) {
   const days = new Map<string, ShopOrderAdmin[]>();
-  for (const o of orders) days.set(o.fulfilmentDate, [...(days.get(o.fulfilmentDate) ?? []), o]);
+  for (const o of withAddOnsAfter(orders)) days.set(o.fulfilmentDate, [...(days.get(o.fulfilmentDate) ?? []), o]);
   return [...days].map(([date, list]) => {
     const prep = new Map<string, { name: string; caterer: string | null; qty: number }>();
     for (const o of list)
@@ -67,6 +88,7 @@ function matches(o: ShopOrderAdmin, query: string): boolean {
   return (
     o.customerName.toLowerCase().includes(q) ||
     o.reference.toLowerCase().includes(q) ||
+    !!o.addOnTo?.reference.toLowerCase().includes(q) ||
     (digits.length >= 3 && o.customerPhone.replace(/\D/g, "").includes(digits))
   );
 }
@@ -143,6 +165,11 @@ function OrderCard({
             <span className="rounded-full border border-cream-faint px-2.5 py-0.5 text-[13px] font-semibold tracking-wide text-cream-muted">
               {order.reference}
             </span>
+            {order.addOnTo && (
+              <span className="rounded-full border border-ember/50 px-2.5 py-0.5 text-[13px] font-semibold tracking-wide text-ember">
+                Add-on to {order.addOnTo.reference}
+              </span>
+            )}
             {hot ? (
               <span className="rounded-full bg-ember px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ink">
                 Says paid · check bank
@@ -185,6 +212,29 @@ function OrderCard({
             ))}
           </ul>
         </Row>
+        {order.addOns.length > 0 && (
+          <Row icon={<Plus size={17} strokeWidth={1.75} />}>
+            <span className="grid gap-0.5">
+              <span className="text-cream-muted">Add-ons, same day and time (their own cards):</span>
+              {order.addOns.map((a) => (
+                <span key={a.reference}>
+                  <b>{a.reference}</b> · {formatRm(a.total)} ·{" "}
+                  <span className="text-cream-muted">
+                    {a.status === "CANCELLED"
+                      ? "cancelled"
+                      : a.status === "PAID"
+                        ? "paid in full"
+                        : a.status === "DEPOSIT_PAID"
+                          ? "deposit in"
+                          : a.customerPaid
+                            ? "says paid, check bank"
+                            : "not paid yet"}
+                  </span>
+                </span>
+              ))}
+            </span>
+          </Row>
+        )}
       </div>
 
       {hot && order.customerPaidAt && (
@@ -273,7 +323,9 @@ function OrderCard({
         open={cancelling}
         onClose={() => setCancelling(false)}
         title={`Cancel order ${order.reference}?`}
-        description={`${order.customerName}'s order for ${formatDateLabel(order.fulfilmentDate)} leaves your lists. This cannot be undone here, so message the customer first.`}
+        description={`${order.customerName}'s order for ${formatDateLabel(order.fulfilmentDate)} leaves your lists${
+          order.addOns.some((a) => a.status !== "CANCELLED") ? ", and so do its add-ons" : ""
+        }. This cannot be undone here, so message the customer first.`}
         confirmLabel="Cancel the order"
         cancelLabel="Keep it"
         confirmLoading={busy === "cancel"}
@@ -337,7 +389,7 @@ export function ShopOrdersScreen() {
   };
   const today = klToday();
   const shown = data?.filter((o) => matches(o, query));
-  const toCheck = shown ?? [];
+  const toCheck = withAddOnsAfter(shown ?? []);
   const card = (o: ShopOrderAdmin) => <OrderCard key={o.id} order={o} house={house} onChanged={reloadBoth} onNotice={setNotice} />;
 
   return (

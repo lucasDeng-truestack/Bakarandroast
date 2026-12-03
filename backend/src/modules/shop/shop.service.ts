@@ -113,6 +113,8 @@ function dueFor(total: Prisma.Decimal, choice: 'DEPOSIT' | 'FULL'): Prisma.Decim
  * an unpaid order is still inside its hold. A cancelled order never uses one.
  */
 const usesSlot = (now: Date): Prisma.ShopOrderWhereInput => ({
+  // An add-on shares the time of the order it adds to, so it never counts on its own.
+  parentId: null,
   status: { not: 'CANCELLED' },
   OR: [
     { customerPaidAt: { not: null } },
@@ -140,7 +142,29 @@ function displayPhone(digits: string): string {
   return m ? `+60 ${m[1]}-${m[2]} ${m[3]}` : `+${digits}`;
 }
 
-const include = { items: true, receipts: true } as const;
+const include = {
+  items: true,
+  receipts: true,
+  parent: { select: { reference: true, accessToken: true } },
+  // Only add-ons the customer said they paid for, or that were paid: one started and left
+  // unpaid is not shown (like an unclaimed order), so nobody pays the wrong one.
+  addOns: {
+    where: {
+      OR: [
+        { customerPaidAt: { not: null } },
+        { depositPaidAt: { not: null } },
+        { status: { in: ['DEPOSIT_PAID', 'PAID'] } },
+      ],
+    },
+    select: { reference: true, accessToken: true, status: true, total: true, customerPaidAt: true },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+  },
+} satisfies Prisma.ShopOrderInclude;
+
+/** Paid for, or the customer said they paid: what an order needs before more can be added. */
+const paidOrClaimed = (o: { status: string; customerPaidAt: Date | null }) =>
+  o.customerPaidAt != null || o.status === 'DEPOSIT_PAID' || o.status === 'PAID';
 
 @Injectable()
 export class ShopService {
@@ -362,13 +386,19 @@ export class ShopService {
     }
 
     const rules = await this.rules();
-    if (!this.ordersOpen(rules)) {
-      throw new BadRequestException({
-        code: 'ORDERS_NOT_OPEN',
-        message: `Ordering opens on ${rules.ordersOpenDate}. Please come back then.`,
-      });
+    // An add-on takes everything but its items and payment choice from the order it adds to.
+    const root = dto.addToToken ? await this.addOnRoot(dto.addToToken, rules) : null;
+    if (!root) {
+      if (!this.ordersOpen(rules)) {
+        throw new BadRequestException({
+          code: 'ORDERS_NOT_OPEN',
+          message: `Ordering opens on ${rules.ordersOpenDate}. Please come back then.`,
+        });
+      }
+      await this.checkWhen(dto.fulfilmentDate, dto.timeSlot, rules);
     }
-    await this.checkWhen(dto.fulfilmentDate, dto.timeSlot, rules);
+    const fulfilmentDate = root ? fromDateOnly(root.fulfilmentDate) : dto.fulfilmentDate;
+    const timeSlot = root ? root.timeSlot : dto.timeSlot;
 
     // Collapse duplicate package keys into one line with summed quantity.
     const quantities = new Map<string, number>();
@@ -409,14 +439,14 @@ export class ShopService {
     const paymentChoice = dto.paymentChoice ?? 'DEPOSIT';
     const amountDue = dueFor(total, paymentChoice);
 
-    const isDelivery = dto.type === 'DELIVERY';
+    const isDelivery = (root?.type ?? dto.type) === 'DELIVERY';
 
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         // Count and take the slot under its lock, and keep it for SHOP_HOLD_MINUTES while the
         // customer pays. A full slot is refused before anything is saved.
         const created = await this.prisma.$transaction(async (tx) => {
-          await this.lockSlot(tx, dto.fulfilmentDate, dto.timeSlot);
+          await this.lockSlot(tx, fulfilmentDate, timeSlot);
           const now = new Date();
           // A double submit waits on the lock behind its twin: answer with that order, not with
           // "taken" because of its hold.
@@ -427,38 +457,57 @@ export class ShopService {
             });
             if (twin) return twin;
           }
-          if (await this.slotFull(tx, dto.fulfilmentDate, dto.timeSlot, rules.slotCapacity, now)) {
+          if (!root && (await this.slotFull(tx, fulfilmentDate, timeSlot, rules.slotCapacity, now))) {
             throw new ConflictException(SLOT_TAKEN);
           }
+          const where = root
+            ? {
+                type: root.type,
+                addressLine1: root.addressLine1,
+                addressLine2: root.addressLine2,
+                city: root.city,
+                state: root.state,
+                postcode: root.postcode,
+                deliveryNotes: root.deliveryNotes,
+                customerName: root.customerName,
+                customerPhone: root.customerPhone,
+                customerEmail: root.customerEmail,
+              }
+            : {
+                type: dto.type,
+                addressLine1: isDelivery ? dto.addressLine1! : null,
+                addressLine2: isDelivery ? dto.addressLine2?.trim() || null : null,
+                city: isDelivery ? dto.city! : null,
+                state: isDelivery ? dto.state! : null,
+                postcode: isDelivery ? dto.postcode! : null,
+                deliveryNotes: dto.deliveryNotes?.trim() || null,
+                customerName: dto.customerName.trim(),
+                customerPhone: normalisePhone(dto.customerPhone),
+                customerEmail: dto.customerEmail.trim().toLowerCase(),
+              };
           return tx.shopOrder.create({
             data: {
               reference: newReference(),
               accessToken: randomBytes(24).toString('base64url'),
               idempotencyKey: dto.idempotencyKey ?? null,
-              type: dto.type,
-              addressLine1: isDelivery ? dto.addressLine1! : null,
-              addressLine2: isDelivery ? dto.addressLine2?.trim() || null : null,
-              city: isDelivery ? dto.city! : null,
-              state: isDelivery ? dto.state! : null,
-              postcode: isDelivery ? dto.postcode! : null,
-              deliveryNotes: dto.deliveryNotes?.trim() || null,
-              fulfilmentDate: toDateOnly(dto.fulfilmentDate),
-              timeSlot: dto.timeSlot,
-              customerName: dto.customerName.trim(),
-              customerPhone: normalisePhone(dto.customerPhone),
-              customerEmail: dto.customerEmail.trim().toLowerCase(),
-              userId,
+              ...where,
+              fulfilmentDate: toDateOnly(fulfilmentDate),
+              timeSlot,
+              // An add-on belongs to whoever owns the order it adds to, never to the caller's sign-in.
+              userId: root ? root.userId : (userId ?? null),
+              parentId: root?.id ?? null,
               subtotal,
               total,
               paymentChoice,
               amountDue,
-              holdUntil: holdFrom(now),
+              // An add-on needs no hold: its time is the order's it adds to.
+              holdUntil: root ? null : holdFrom(now),
               items: { create: itemRows },
             },
             include: { items: true },
           });
         });
-        if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
+        if (userId && !root) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
         // No email yet: the owner and the customer hear about the order once the customer taps
         // "Payment made" (markCustomerPaid). Until then it is only an unpaid draft at its link.
         return { reference: created.reference, accessToken: created.accessToken };
@@ -498,7 +547,15 @@ export class ShopService {
   }
 
   async getPublicOrder(accessToken: string): Promise<ShopOrderPage> {
-    const [order, settings] = await Promise.all([this.findByToken(accessToken), this.paymentSettings()]);
+    const [order, settings, rules] = await Promise.all([
+      this.findByToken(accessToken),
+      this.paymentSettings(),
+      this.rules(),
+    ]);
+    // On an add-on, the order it adds to decides (its date is the same; cancelling it cancels this).
+    const root = order.parentId
+      ? await this.prisma.shopOrder.findUnique({ where: { id: order.parentId } })
+      : order;
     // The full pickup address is shared once the customer says they have paid (or it is paid).
     const showAddress =
       order.type === 'PICKUP' && (order.customerPaidAt != null || order.status === 'DEPOSIT_PAID' || order.status === 'PAID');
@@ -506,6 +563,7 @@ export class ShopService {
       ...toShopOrderPublic(order),
       payment: settings.payment,
       pickupAddress: showAddress ? settings.pickupAddress : null,
+      canAddMore: root ? this.addMoreProblem(root, rules) === null : false,
     };
   }
 
@@ -562,8 +620,18 @@ export class ShopService {
         if (!cur || fromDateOnly(cur.fulfilmentDate) !== date || cur.timeSlot !== order.timeSlot) {
           throw new ConflictException({ code: 'TRY_AGAIN', message: 'Your order just changed. Please try again.' });
         }
+        // An add-on goes with its order: once that is cancelled, the add-on cannot be claimed.
+        if (cur.parentId) {
+          const parent = await tx.shopOrder.findUnique({ where: { id: cur.parentId }, select: { status: true } });
+          if (!parent || parent.status === 'CANCELLED') {
+            throw new ConflictException({
+              code: 'ADDON_CANCELLED',
+              message: 'The order this adds to was cancelled, so this cannot go ahead. Message us if that is not right.',
+            });
+          }
+        }
         // Past its hold, the slot is only theirs if nobody else has taken its last place.
-        const holding = cur.holdUntil != null && cur.holdUntil > now;
+        const holding = (cur.holdUntil != null && cur.holdUntil > now) || cur.parentId != null;
         if (!holding && (await this.slotFull(tx, date, cur.timeSlot, rules.slotCapacity, now, cur.id))) {
           throw new ConflictException({
             code: 'SLOT_TAKEN',
@@ -579,13 +647,51 @@ export class ShopService {
       // Only the tap that recorded it sends the emails, so a double tap sends one of each: the
       // owner's "check your bank" alert and the customer's "we have your order".
       if (count === 1) {
+        const addOnTo = order.parent?.reference ?? null;
         void this.houseKitchen().then((houseKitchen) =>
-          this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [], houseKitchen }),
+          this.email.shopOwnerPaymentMade({ ...order, items: order.items ?? [], houseKitchen, addOnTo }),
         );
-        void this.email.shopOrderReceived({ ...order, items: order.items ?? [] });
+        void this.email.shopOrderReceived({ ...order, items: order.items ?? [], addOnTo });
       }
     }
     return this.getPublicOrder(accessToken);
+  }
+
+  /**
+   * Why more cannot be added to an order now, or null when it can: not cancelled, paid for or
+   * claimed, and its date still outside the notice cut-off (the same one new orders have).
+   */
+  private addMoreProblem(
+    o: { status: string; customerPaidAt: Date | null; fulfilmentDate: Date },
+    rules: ShopRules,
+  ): { code: string; message: string } | null {
+    if (o.status === 'CANCELLED') {
+      return { code: 'ADDON_CANCELLED', message: 'This order was cancelled, so nothing can be added to it.' };
+    }
+    if (!paidOrClaimed(o)) {
+      return { code: 'ADDON_NOT_PAID', message: 'Finish paying for this order first, then add more.' };
+    }
+    if (fromDateOnly(o.fulfilmentDate) < this.window(rules).minDate) {
+      return {
+        code: 'ADDON_TOO_LATE',
+        message: 'It is too close to the day to add more online. Message us on WhatsApp and we will help.',
+      };
+    }
+    return null;
+  }
+
+  /** The order an add-on attaches to: the one whose link was used, or the order that one adds to. */
+  private async addOnRoot(token: string, rules: ShopRules) {
+    const linked = await this.prisma.shopOrder.findUnique({ where: { accessToken: token } });
+    if (!linked) {
+      throw new NotFoundException({ code: 'ORDER_NOT_FOUND', message: 'We could not find that order.' });
+    }
+    const root = linked.parentId
+      ? ((await this.prisma.shopOrder.findUnique({ where: { id: linked.parentId } })) ?? linked)
+      : linked;
+    const problem = this.addMoreProblem(root, rules);
+    if (problem) throw new ConflictException(problem);
+    return root;
   }
 
   /**
@@ -595,7 +701,9 @@ export class ShopService {
    */
   async keepSlot(accessToken: string): Promise<ShopOrderPage> {
     const order = await this.findByToken(accessToken);
-    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt) return this.getPublicOrder(accessToken);
+    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt || order.parentId) {
+      return this.getPublicOrder(accessToken);
+    }
     const rules = await this.rules();
     const date = fromDateOnly(order.fulfilmentDate);
     await this.checkWhen(date, order.timeSlot, rules);
@@ -620,7 +728,7 @@ export class ShopService {
    */
   async changeTime(accessToken: string, dto: ChangeShopOrderTimeDto): Promise<ShopOrderPage> {
     const order = await this.findByToken(accessToken);
-    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt) {
+    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt || order.parentId) {
       throw new ConflictException({
         code: 'ORDER_LOCKED',
         message: 'This order can no longer be changed here. Message us if you need a different time.',
@@ -754,7 +862,10 @@ export class ShopService {
   }
 
   async markPayment(id: string, dto: MarkShopPaymentDto): Promise<ShopOrderAdmin> {
-    const order = await this.prisma.shopOrder.findUnique({ where: { id }, include: { items: true } });
+    const order = await this.prisma.shopOrder.findUnique({
+      where: { id },
+      include: { items: true, parent: { select: { reference: true } } },
+    });
     if (!order) throw new NotFoundException('Order not found.');
     if (order.status === 'CANCELLED') {
       throw new ConflictException('This order was cancelled.');
@@ -777,14 +888,21 @@ export class ShopService {
     });
     if (count === 1 && !(target === 'DEPOSIT_PAID' && order.status === 'PAID')) {
       void this.paymentSettings().then(({ pickupAddress }) =>
-        this.email.shopPaymentConfirmed(order, dto.stage, order.type === 'PICKUP' ? pickupAddress : null),
+        this.email.shopPaymentConfirmed(
+          { ...order, addOnTo: order.parent?.reference ?? null },
+          dto.stage,
+          order.type === 'PICKUP' ? pickupAddress : null,
+        ),
       );
     }
     return this.getAdminOrder(id);
   }
 
   async cancel(id: string, dto: CancelShopOrderDto): Promise<ShopOrderAdmin> {
-    const order = await this.prisma.shopOrder.findUnique({ where: { id }, include: { items: true } });
+    const order = await this.prisma.shopOrder.findUnique({
+      where: { id },
+      include: { items: true, parent: { select: { reference: true } } },
+    });
     if (!order) throw new NotFoundException('Order not found.');
     // Only the tap that cancels it emails the customer; cancelling again changes nothing.
     const { count } = await this.prisma.shopOrder.updateMany({
@@ -795,7 +913,25 @@ export class ShopService {
         adminNotes: dto.reason?.trim() || order.adminNotes,
       },
     });
-    if (count === 1) void this.email.shopOrderCancelled(order);
+    if (count === 1) {
+      void this.email.shopOrderCancelled({ ...order, addOnTo: order.parent?.reference ?? null });
+    }
+    // Its add-ons go with it: they share its date and time. Run on every cancel (not only the
+    // first), so a cascade cut short, or an add-on made in the meantime, is finished next time.
+    // Only add-ons the customer claimed or paid for are emailed; an unpaid one was never theirs.
+    const addOns = await this.prisma.shopOrder.findMany({
+      where: { parentId: id, status: { not: 'CANCELLED' } },
+      include: { items: true },
+    });
+    for (const a of addOns) {
+      const done = await this.prisma.shopOrder.updateMany({
+        where: { id: a.id, status: { not: 'CANCELLED' } },
+        data: { status: 'CANCELLED', cancelledAt: new Date() },
+      });
+      if (done.count === 1 && (a.customerPaidAt || a.status !== 'AWAITING_PAYMENT')) {
+        void this.email.shopOrderCancelled({ ...a, addOnTo: order.reference });
+      }
+    }
     return this.getAdminOrder(id);
   }
 

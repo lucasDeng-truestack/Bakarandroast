@@ -30,6 +30,7 @@ import {
   type ShopConfigPublic,
   type ShopFulfilmentType,
   type ShopPackagePublic,
+  type ShopOrderPage,
   type ShopPaymentChoice,
 } from "@/lib/shop-api";
 import {
@@ -44,10 +45,12 @@ import {
   lineTotal,
   loadDraft,
   loadSavedCustomer,
+  newIdempotencyKey,
   orderPath,
   packageMap,
   saveCustomer,
   saveDraft,
+  slotLabel,
   type CartItem,
 } from "@/lib/shop";
 
@@ -155,10 +158,20 @@ const linkButton = "min-h-11 font-semibold text-cream underline underline-offset
 export function OrderFlow({
   config,
   availability,
+  addTo,
 }: {
   config: ShopConfigPublic;
   availability: ShopAvailability;
+  /**
+   * Add mode: extra items for this (paid or claimed) order. Its date, time, delivery or pickup,
+   * address and contact are used as they are, so checkout asks only how much to pay. No sign-in
+   * needed: the order link is the proof. The draft in this browser is left untouched.
+   */
+  addTo?: ShopOrderPage;
 }) {
+  const adding = !!addTo;
+  // Its own key per visit, so a double tap is one add-on but a normal order never matches it.
+  const addKey = useRef<string | null>(null);
   const router = useRouter();
   const lenis = useLenis();
   const top = useRef<HTMLDivElement>(null);
@@ -202,7 +215,7 @@ export function OrderFlow({
   // their earlier orders fill whatever is still empty (typed values and the draft always win).
   const customer = useCustomer();
   useEffect(() => {
-    if (!hydrated || customer.status !== "signed-in") return;
+    if (adding || !hydrated || customer.status !== "signed-in") return;
     let live = true;
     getShopMe(customer.token).then(
       (me) => {
@@ -227,7 +240,7 @@ export function OrderFlow({
     return () => {
       live = false;
     };
-  }, [hydrated, customer.status, customer.token]);
+  }, [adding, hydrated, customer.status, customer.token]);
 
   /** Editing a field clears its error at once, so a fixed field never stays flagged red. */
   const clearError = (key: string) =>
@@ -241,6 +254,20 @@ export function OrderFlow({
   // token page is the source of truth. Hydrate once, then persist on every change. A saved date
   // or slot that the owner has since closed or changed is dropped, so it never reaches submit.
   useEffect(() => {
+    if (addTo) {
+      setType(addTo.type);
+      setMethodChosen(true);
+      setDate(addTo.fulfilmentDate);
+      setSlot(addTo.timeSlot);
+      setContact({ name: addTo.customerName, phone: addTo.customerPhone, email: addTo.customerEmail ?? "" });
+      if (addTo.address) {
+        const a = addTo.address;
+        setAddr({ line1: a.line1, line2: a.line2 ?? "", city: a.city, state: a.state, postcode: a.postcode });
+        if (a.notes) setDeliveryNotes(a.notes);
+      }
+      setHydrated(true);
+      return;
+    }
     const d = loadDraft();
     // Packages the owner has since hidden or deleted are dropped from a saved order.
     const kept = Array.isArray(d?.cart) ? d.cart.filter((i) => pm.has(i.packageKey)) : null;
@@ -277,9 +304,9 @@ export function OrderFlow({
   }, [pm]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || adding) return;
     saveDraft({ type, addr, deliveryNotes, cart, date, slot, contact, paymentChoice, methodChosen, step: view });
-  }, [hydrated, type, addr, deliveryNotes, cart, date, slot, contact, paymentChoice, methodChosen, view]);
+  }, [hydrated, adding, type, addr, deliveryNotes, cart, date, slot, contact, paymentChoice, methodChosen, view]);
 
   // Moving between the menu and checkout starts the new view at its top.
   const settled = useRef(false);
@@ -359,6 +386,8 @@ export function OrderFlow({
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
     if (cart.length === 0) e.cart = "Add at least one item.";
+    // An add-on keeps the original order's date, time and details: only the items are new.
+    if (adding) return e;
     if (!methodChosen) e.method = "Choose delivery or pickup.";
     else if (type === "DELIVERY") Object.assign(e, addressErrors());
     // iOS Safari ignores the date input min/max, so range-check here too.
@@ -395,7 +424,7 @@ export function OrderFlow({
   }
 
   async function placeOrder() {
-    if (!avail.ordersOpen || noOpenDays) return;
+    if (!canPlace) return;
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) {
@@ -430,11 +459,15 @@ export function OrderFlow({
         customerPhone: toE164(contact.phone) ?? contact.phone,
         customerEmail: contact.email.trim(),
         expectedTotal: total,
-        idempotencyKey: cartIdempotencyKey(),
-      }, customer.status === "signed-in" ? customer.token : undefined);
-      if (remember) saveCustomer({ contact, addr: type === "DELIVERY" ? addr : (loadSavedCustomer()?.addr ?? addr) });
-      else forgetCustomer();
-      clearDraftAfterOrder(created.accessToken);
+        ...(addTo ? { addToToken: addTo.accessToken } : {}),
+        idempotencyKey: addTo ? (addKey.current ??= newIdempotencyKey()) : cartIdempotencyKey(),
+        // An add-on belongs to whoever placed the original order, never to another sign-in.
+      }, customer.status === "signed-in" && !addTo ? customer.token : undefined);
+      if (!addTo) {
+        if (remember) saveCustomer({ contact, addr: type === "DELIVERY" ? addr : (loadSavedCustomer()?.addr ?? addr) });
+        else forgetCustomer();
+        clearDraftAfterOrder(created.accessToken);
+      }
       router.push(orderPath(created.accessToken));
     } catch (err) {
       // A date/slot the owner changed between page load and submit: refresh the picker so the
@@ -481,7 +514,8 @@ export function OrderFlow({
         ? `Delivery to ${[addr.line1, addr.city].filter((s) => s.trim()).join(", ")}`
         : "Delivery"
       : `Pickup in ${config.pickupArea}`;
-  const canPlace = avail.ordersOpen && !noOpenDays;
+  // An add-on rides on its order's date, so the open dates do not apply (the server checks the cut-off).
+  const canPlace = adding || (avail.ordersOpen && !noOpenDays);
 
   // One tab per kitchen (ours first, in the configured order). Each tab shows that kitchen's
   // packages as large cards, then its add-ons. The tabs show once there is more than one kitchen.
@@ -559,7 +593,7 @@ export function OrderFlow({
       disabled={submitting || !canPlace}
       block={block}
     >
-      {avail.ordersOpen ? "Continue to payment" : "Opens soon"}
+      {canPlace ? "Continue to payment" : "Opens soon"}
     </Button>
   );
 
@@ -621,7 +655,12 @@ export function OrderFlow({
   return (
     <Container className="pb-36 lg:pb-0">
       {/* Ordering state, up top so it is seen before filling anything in. */}
-      {!avail.ordersOpen && avail.ordersOpenDate ? (
+      {addTo ? (
+        <Banner tone="ok" title={`Adding to order ${addTo.reference}`} className="mb-8">
+          Pick the extra items. They come with your order on {formatDateLabel(addTo.fulfilmentDate)},{" "}
+          {slotLabel(addTo.timeSlot)}, and you pay only for them.
+        </Banner>
+      ) : !avail.ordersOpen && avail.ordersOpenDate ? (
         <Banner tone="ok" title={`Ordering opens ${formatDateLabel(avail.ordersOpenDate)}`} className="mb-8">
           Look through the packages now, then come back on that day to place your order.
         </Banner>
@@ -731,6 +770,30 @@ export function OrderFlow({
                   <h2 className="display-sm m-0 text-cream">Checkout</h2>
                 </div>
 
+                {addTo ? (
+                  <section className="grid gap-3 rounded-card-sm border border-cream-faint p-5">
+                    <h3 className="m-0 text-lg font-semibold text-cream">Adding to order {addTo.reference}</h3>
+                    <dl className="m-0 grid gap-2 text-[16px]">
+                      {(
+                        [
+                          ["When", `${formatDateLabel(addTo.fulfilmentDate)} · ${slotLabel(addTo.timeSlot)}`],
+                          ["How", methodLine ?? ""],
+                          ["Name", addTo.customerName],
+                          ["Phone", addTo.customerPhone],
+                        ] as const
+                      ).map(([k, v]) => (
+                        <div key={k} className="grid grid-cols-[80px_1fr] gap-3">
+                          <dt className="text-cream-muted">{k}</dt>
+                          <dd className="m-0 text-cream [overflow-wrap:anywhere]">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="m-0 text-[14px] text-cream-muted">
+                      These stay the same as your order. Need to change them? Message us on WhatsApp.
+                    </p>
+                  </section>
+                ) : (
+                <>
                 <section id="order-when" className="grid gap-4">
                   <h3 className="m-0 text-lg font-semibold text-cream">When do you need it?</h3>
                   <WhenPicker
@@ -891,6 +954,9 @@ export function OrderFlow({
                     </div>
                   )}
                 </section>
+
+                </>
+                )}
 
                 <section className="grid gap-4 border-t border-ink-line pt-8">
                   <h3 className="m-0 text-lg font-semibold text-cream">How much to pay now</h3>

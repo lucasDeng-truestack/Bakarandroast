@@ -92,18 +92,24 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             <p className="m-0 text-[14px] text-cream-muted">
               Switching to your banking app is fine. This page stays saved to its link.
             </p>
-            <SlotHold
-              order={order}
-              onOrder={setOrder}
-              taken={slotTaken}
-              onTaken={setSlotTaken}
-              onMoved={() => {
-                if (claimWaiting) {
-                  setClaimWaiting(false);
-                  void paymentMade();
-                }
-              }}
-            />
+            {order.addOnTo ? (
+              <p className="m-0 text-cream-muted">
+                Extra items for order <b className="text-cream">{order.addOnTo.reference}</b>, on the same date and time.
+              </p>
+            ) : (
+              <SlotHold
+                order={order}
+                onOrder={setOrder}
+                taken={slotTaken}
+                onTaken={setSlotTaken}
+                onMoved={() => {
+                  if (claimWaiting) {
+                    setClaimWaiting(false);
+                    void paymentMade();
+                  }
+                }}
+              />
+            )}
             <div className="flex flex-wrap items-center gap-x-5 text-[15px]">
               <button
                 type="button"

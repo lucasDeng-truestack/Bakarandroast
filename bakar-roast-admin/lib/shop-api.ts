@@ -100,10 +100,23 @@ export interface ShopOrderPublic {
   fullyPaidAt: string | null;
   /** When the customer tapped "I've made the payment". The owner still confirms it. */
   customerPaidAt: string | null;
+  /** On an add-on order: the order it adds to (same date, time and details). */
+  addOnTo: { reference: string; accessToken: string } | null;
+  /** On an ordinary order: the add-ons placed onto it. */
+  addOns: ShopAddOnView[];
   /** True once the order is saved to a customer account. */
   inAccount: boolean;
   receipts: ShopReceiptView[];
   createdAt: string;
+}
+
+/** An add-on order, as listed on the order it adds to. */
+export interface ShopAddOnView {
+  reference: string;
+  accessToken: string;
+  status: ShopOrderStatus;
+  total: string;
+  customerPaid: boolean;
 }
 
 export interface ShopOrderCreated {

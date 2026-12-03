@@ -69,7 +69,15 @@ export type ShopContact = {
  * for a pickup order only, and only once the customer has said they paid (or the owner has
  * confirmed payment); until then it is null and the page shows `pickupArea`.
  */
-export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails; pickupAddress: string | null };
+export type ShopOrderPage = ShopOrderPublic & {
+  payment: ShopPaymentDetails;
+  pickupAddress: string | null;
+  /**
+   * Whether "Add more to this order" is open: the order (or the one it adds to) is not cancelled,
+   * has been paid for or claimed, and its date is still outside the notice cut-off.
+   */
+  canAddMore: boolean;
+};
 
 /** One open fulfilment date with the exact time slots offered on it. */
 export type ShopAvailabilityDay = {
@@ -166,6 +174,10 @@ export type ShopOrderPublic = {
    * someone else may take the slot before this customer taps "Payment made".
    */
   holdUntil: string | null;
+  /** On an add-on order: the order it adds to. Null on an ordinary order. */
+  addOnTo: { reference: string; accessToken: string } | null;
+  /** On an ordinary order: the add-on orders placed onto it, cancelled ones included. */
+  addOns: ShopAddOnView[];
   /** True once the order is saved to a customer account (whose is never shown). */
   inAccount: boolean;
   receipts: ShopReceiptView[];
@@ -179,6 +191,16 @@ export type ShopOrderCreated = {
 };
 
 /** Admin list row. */
+/** An add-on order, as listed on the order it adds to. */
+export type ShopAddOnView = {
+  reference: string;
+  accessToken: string;
+  status: ShopOrderStatus;
+  total: string;
+  /** The customer tapped "Payment made" on it. */
+  customerPaid: boolean;
+};
+
 export type ShopOrderAdmin = ShopOrderPublic & {
   id: string;
   adminNotes: string | null;

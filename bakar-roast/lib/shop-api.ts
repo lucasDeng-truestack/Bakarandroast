@@ -102,6 +102,10 @@ export interface ShopOrderPublic {
   customerPaidAt: string | null;
   /** Until when the time slot is kept for this unpaid order (ISO). Null or past: not kept. */
   holdUntil: string | null;
+  /** On an add-on order: the order it adds to. */
+  addOnTo: { reference: string; accessToken: string } | null;
+  /** On an ordinary order: the add-ons placed onto it. */
+  addOns: ShopAddOnView[];
   /** True once the order is saved to a customer account. */
   inAccount: boolean;
   receipts: ShopReceiptView[];
@@ -128,6 +132,8 @@ export interface CreateShopOrderInput {
   customerName: string;
   customerPhone: string;
   customerEmail: string;
+  /** Add-on: the link token of the order to add to (its date, time and details are used). */
+  addToToken?: string;
   /** The total shown to the customer, "279.00". The server refuses the order if it has changed. */
   expectedTotal?: string;
   idempotencyKey?: string;
@@ -161,7 +167,21 @@ export interface ShopPaymentDetails {
  * The saved order page: the order plus where to pay. `pickupAddress` is the full pickup address,
  * set for a pickup order once the customer has said they paid; null before that.
  */
-export type ShopOrderPage = ShopOrderPublic & { payment: ShopPaymentDetails; pickupAddress: string | null };
+export type ShopOrderPage = ShopOrderPublic & {
+  payment: ShopPaymentDetails;
+  pickupAddress: string | null;
+  /** "Add more to this order" is open (paid or claimed, not cancelled, outside the notice cut-off). */
+  canAddMore: boolean;
+};
+
+/** An add-on order, as listed on the order it adds to. */
+export interface ShopAddOnView {
+  reference: string;
+  accessToken: string;
+  status: ShopOrderStatus;
+  total: string;
+  customerPaid: boolean;
+}
 
 /** The business WhatsApp number the owner saved in the admin. */
 export interface ShopContact {

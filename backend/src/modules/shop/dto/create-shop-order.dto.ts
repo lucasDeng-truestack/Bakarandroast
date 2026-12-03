@@ -108,10 +108,15 @@ export class CreateShopOrderDto {
   })
   customerPhone: string;
 
-  /** Required: order, payment and cancellation emails go here (never to the sign-in account). */
+  /**
+   * Required: order, payment and cancellation emails go here (never to the sign-in account).
+   * An add-on uses its original order's email instead (older orders may have none), so it is
+   * not checked then.
+   */
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
+  @ValidateIf((o: CreateShopOrderDto) => !o.addToToken)
   @IsEmail({}, { message: 'Please enter a valid email.' })
   @MaxLength(160)
   customerEmail: string;
@@ -130,6 +135,15 @@ export class CreateShopOrderDto {
   @IsString()
   @MaxLength(60)
   idempotencyKey?: string;
+
+  /**
+   * Add-on: the link token of the order to add to. Date, time, pickup or delivery, address and
+   * contact are then copied from that order on the server; the ones sent here are ignored.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  addToToken?: string;
 
   /** Honeypot: real customers never fill this. Non-empty means reject. */
   @IsOptional()

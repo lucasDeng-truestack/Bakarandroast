@@ -383,7 +383,12 @@ export function signInCodeEmail(otp: string, brand: EmailBrand = 'bakar-roast'):
 // ─── Bakar & Roast shop orders (owner alerts) ───────────────────────────────
 
 /** `houseKitchen`: our own kitchen's name, whose items get no "(cooked by)" tag. */
-export type ShopOrderWithItems = ShopOrder & { items: ShopOrderItem[]; houseKitchen?: string };
+/** `addOnTo`: on an add-on order, the reference of the order it adds to. */
+export type ShopOrderWithItems = ShopOrder & {
+  items: ShopOrderItem[];
+  houseKitchen?: string;
+  addOnTo?: string | null;
+};
 
 const shopAdminLink = () =>
   `${(process.env.ADMIN_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '')}/admin/shop-orders`;
@@ -409,6 +414,7 @@ function shopRows(o: ShopOrderWithItems): Row[] {
       : null;
   return [
     ['Reference', o.reference],
+    ['Add-on to', o.addOnTo],
     ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
     ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
     ['Address', address],
@@ -461,6 +467,7 @@ export function shopPaymentConfirmedEmail(
   const balance = stage === 'FULL' ? null : o.total.minus(o.amountDue);
   const rows: Row[] = [
     ['Reference', o.reference],
+    ['Add-on to', o.addOnTo],
     ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
     ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
     [o.type === 'DELIVERY' ? 'Deliver to' : 'Pick up at', o.type === 'DELIVERY'
@@ -510,6 +517,7 @@ export function shopOrderCancelledEmail(o: ShopOrderWithItems, site: string): Em
     ),
     summary([
       ['Reference', o.reference],
+      ['Add-on to', o.addOnTo],
       ['Was for', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
       ['Items', items],
       ['Total', `RM ${o.total.toFixed(2)}`],
@@ -533,11 +541,12 @@ export function shopOrderReceivedEmail(o: ShopOrderWithItems, site: string): Ema
   return build(`We have your order ${o.reference}`, [
     para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
     para(
-      `Thank you. We have your order <strong>${escapeHtml(o.reference)}</strong> and are checking your payment of <strong>${escapeHtml(due)}</strong>. We will email you again once it is confirmed.`,
-      `Thank you. We have your order ${o.reference} and are checking your payment of ${due}. We will email you again once it is confirmed.`,
+      `Thank you. We have your ${o.addOnTo ? `add-on to order <strong>${escapeHtml(o.addOnTo)}</strong>, reference` : 'order'} <strong>${escapeHtml(o.reference)}</strong>, and are checking your payment of <strong>${escapeHtml(due)}</strong>. We will email you again once it is confirmed.`,
+      `Thank you. We have your ${o.addOnTo ? `add-on to order ${o.addOnTo}, reference` : 'order'} ${o.reference}, and are checking your payment of ${due}. We will email you again once it is confirmed.`,
     ),
     summary([
       ['Reference', o.reference],
+      ['Add-on to', o.addOnTo],
       ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
       ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
       ['Items', items],
