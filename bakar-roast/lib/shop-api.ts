@@ -470,3 +470,7 @@ export async function uploadShopReceipt(accessToken: string, file: File): Promis
   }
   return res.json();
 }
+
+/** "Find my order": the reference plus the phone number on it gives back the order link (404 if no match). */
+export const findShopOrder = (reference: string, phone: string) =>
+  api<{ accessToken: string }>("/shop/orders/find", { method: "POST", body: JSON.stringify({ reference, phone }) });

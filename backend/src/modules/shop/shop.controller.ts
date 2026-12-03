@@ -20,6 +20,7 @@ import { CustomerAuthGuard } from '../../common/guards/customer-auth.guard';
 import { OptionalAuthGuard } from '../../common/guards/optional-auth.guard';
 import { ShopService } from './shop.service';
 import { CreateShopOrderDto } from './dto/create-shop-order.dto';
+import { FindShopOrderDto } from './dto/shop-admin.dto';
 
 /** Public Bakar & Roast shop API (the /order flow); writes are throttled. Sign-in is optional, except for `me`. */
 @Controller('shop')
@@ -65,6 +66,18 @@ export class ShopController {
   @UseGuards(CustomerAuthGuard)
   me(@Req() req: Request) {
     return this.shop.mine(req.user!);
+  }
+
+  /** "Find my order": reference + phone gives back the order link. Throttled against guessing. */
+  @Post('orders/find')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    default: { limit: 10, ttl: 3600000 },
+    day: { limit: 30, ttl: 86400000 },
+  })
+  find(@Body() dto: FindShopOrderDto) {
+    return this.shop.findOrder(dto.reference, dto.phone);
   }
 
   @Get('orders/:accessToken')

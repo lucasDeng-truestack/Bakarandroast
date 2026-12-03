@@ -484,6 +484,27 @@ export class ShopService {
   }
 
   /**
+   * "Find my order": the reference ("BR-D8MXUT", "br d8mxut" or "D8MXUT") plus the phone number on
+   * the order opens it. Phones match on their last digits, so "016-558 4792" finds
+   * "+60165584792". A wrong reference and a wrong phone get the same answer.
+   */
+  async findOrder(reference: string, phone: string): Promise<{ accessToken: string }> {
+    const notFound = new NotFoundException({
+      code: 'ORDER_NOT_FOUND',
+      message: 'We could not find an order with that reference and phone number.',
+    });
+    const code = reference.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^BR(?=[A-Z0-9]{6}$)/, '');
+    const typed = phone.replace(/\D/g, '').replace(/^0+/, '');
+    if (code.length !== 6 || typed.length < 8) throw notFound;
+    const order = await this.prisma.shopOrder.findUnique({
+      where: { reference: `BR-${code}` },
+      select: { accessToken: true, customerPhone: true },
+    });
+    if (!order || !order.customerPhone.replace(/\D/g, '').endsWith(typed)) throw notFound;
+    return { accessToken: order.accessToken };
+  }
+
+  /**
    * Save an order to the signed-in customer's account. The order's link is the proof of ownership
    * (the same key that pays for it and uploads receipts). An order already saved to another
    * account stays where it is.

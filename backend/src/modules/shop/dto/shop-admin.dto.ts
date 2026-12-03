@@ -84,3 +84,14 @@ export class SetShopDayDto {
   @MaxLength(200)
   note?: string | null;
 }
+
+/** Public "Find my order": the order reference plus the phone number on it. */
+export class FindShopOrderDto {
+  @IsString()
+  @MaxLength(20)
+  reference: string;
+
+  @IsString()
+  @MaxLength(30)
+  phone: string;
+}
