@@ -70,7 +70,7 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             <Eyebrow>Order {order.reference}</Eyebrow>
             <h1 className="display-sm m-0 text-cream">Pay to place your order</h1>
             <p className="m-0 text-cream-muted">
-              Almost there, {firstName}. We are holding your order. Pay {formatRm(order.amountDue)}
+              Almost there, {firstName}. Pay {formatRm(order.amountDue)}
               {order.paymentChoice === "FULL" ? " (the full total)" : " (half now, the rest later)"}, then tap
               &ldquo;Payment made&rdquo;.
             </p>
