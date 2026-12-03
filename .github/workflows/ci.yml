@@ -1,5 +1,10 @@
-# Continuous integration: build + Prisma checks on every PR and push.
-# Deploy stays on Vercel / Railway Git integration unless you add a separate CD workflow.
+# Continuous integration: Prisma checks and a production build of every app, on every PR and push.
+# Apps: backend (NestJS), The Bun Theory storefront (frontend), the Bakar & Roast site
+# (bakar-roast), its admin (bakar-roast-admin) and the Weekend Grills POS (weekend-grills-pos).
+# Deploy stays on Vercel / Railway Git integration. Railway skips the API deploy when CI fails.
+#
+# Next.js builds download Google Fonts (next/font); that download fails now and then, so each
+# front-end build gets up to three tries before the job fails.
 #
 # Tracking: GitHub → Actions tab → each run shows jobs, logs, and (with branch rules) blocks merges if CI fails.
 
@@ -62,14 +67,61 @@ jobs:
       - run: npm ci
 
       - name: Build (placeholder API URL for Next)
-        run: npm run build
+        run: |
+          for try in 1 2 3; do
+            npm run build && exit 0
+            echo "::warning::Build failed (try $try of 3). Retrying in 20s in case a font download failed."
+            sleep 20
+          done
+          exit 1
         env:
           NEXT_PUBLIC_API_URL: https://example.com
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  apps:
+    name: ${{ matrix.name }} build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: bakar-roast
+            name: Bakar & Roast site
+          - dir: bakar-roast-admin
+            name: Bakar & Roast admin
+          - dir: weekend-grills-pos
+            name: Weekend Grills POS
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+
+      - run: npm ci
+
+      # next build also type-checks.
+      - name: Build (placeholder API URL for Next)
+        run: |
+          for try in 1 2 3; do
+            npm run build && exit 0
+            echo "::warning::Build failed (try $try of 3). Retrying in 20s in case a font download failed."
+            sleep 20
+          done
+          exit 1
+        env:
+          NEXT_PUBLIC_API_URL: https://example.com
+          NEXT_TELEMETRY_DISABLED: "1"
 
   # Optional: uncomment if you want a single “all green” check name for branch protection
   # ci-success:
   #   name: CI
   #   runs-on: ubuntu-latest
-  #   needs: [backend, frontend]
+  #   needs: [backend, frontend, apps]
   #   steps:
   #     - run: echo "All CI jobs passed"

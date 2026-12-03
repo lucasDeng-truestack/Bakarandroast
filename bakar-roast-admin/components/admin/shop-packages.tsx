@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightLeft, Check, ChevronDown, Package, Pencil, Plus, RefreshCw, Store, Trash2, Utensils } from "lucide-react";
+import { ArrowRightLeft, Check, ChevronDown, Package, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Utensils } from "lucide-react";
 import {
   shopAdminListPackages,
   shopAdminDeletePackages,
@@ -188,6 +188,9 @@ export function ShopPackagesScreen() {
   const [moveTo, setMoveTo] = useState("");
   const [moveNew, setMoveNew] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Change type: make the ticked items single items or packages.
+  const [kindOpen, setKindOpen] = useState(false);
+  const [kindTo, setKindTo] = useState<ShopItemKind>("ADDON");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState("");
 
@@ -324,6 +327,45 @@ export function ShopPackagesScreen() {
     }
   };
 
+  const openKind = () => {
+    // Start on the type most of the ticked items are not, so one tap usually does it.
+    const singles = pickedHere.filter((p) => p.kind === "ADDON").length;
+    setKindTo(singles > pickedHere.length / 2 ? "PACKAGE" : "ADDON");
+    setBulkError("");
+    setKindOpen(true);
+  };
+  const kindWord = (k: ShopItemKind, n = 1) => (k === "ADDON" ? (n === 1 ? "a single item" : "single items") : n === 1 ? "a package" : "packages");
+
+  // One update per item (there are only a handful); the list is refreshed from the replies.
+  const changeKind = async () => {
+    const ids = pickedHere.filter((p) => p.kind !== kindTo).map((p) => p.id);
+    const n = pickedHere.length;
+    if (ids.length === 0) {
+      setKindOpen(false);
+      clearPicks();
+      return setNotice({ tone: "ok", title: n === 1 ? `It is already ${kindWord(kindTo)}.` : `They are already ${kindWord(kindTo, 2)}.` });
+    }
+    setBulkBusy(true);
+    setBulkError("");
+    try {
+      const saved = await Promise.all(ids.map((id) => run((t) => shopAdminUpdatePackage(t, id, { kind: kindTo }))));
+      const byId = new Map(saved.map((x) => [x.id, x]));
+      q.setData((cur) => cur?.map((x) => byId.get(x.id) ?? x));
+      setKindOpen(false);
+      clearPicks();
+      setNotice({
+        tone: "ok",
+        title: `Changed ${itemsWord(ids.length)} to ${kindWord(kindTo, ids.length)}.`,
+        help: `${ids.length === 1 ? "It shows" : "They show"} under ${kindTo === "ADDON" ? "Single items" : "Packages"} on the order page.`,
+      });
+    } catch (err) {
+      if (!isSessionGone(err)) setBulkError(describeError(err).title);
+      void q.reload();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const none = pickedHere.length === 0;
   const selectionBar = (phone: boolean) => (
     <div
@@ -364,6 +406,12 @@ export function ShopPackagesScreen() {
         <span className="inline-flex items-center gap-2">
           <ArrowRightLeft aria-hidden size={16} strokeWidth={1.75} />
           Move to kitchen
+        </span>
+      </Button>
+      <Button size="sm" variant="ghost" disabled={none} onClick={openKind} className={cn(phone && "flex-1")}>
+        <span className="inline-flex items-center gap-2">
+          <Shapes aria-hidden size={16} strokeWidth={1.75} />
+          Change type
         </span>
       </Button>
       <Button
@@ -645,6 +693,37 @@ export function ShopPackagesScreen() {
                 setBulkError("");
               }}
             />
+          )}
+          {bulkError && <p className="type-small m-0 text-cream">{bulkError}</p>}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={kindOpen}
+        onClose={() => !bulkBusy && setKindOpen(false)}
+        title={pickedHere.length === 1 ? `Change the type of ${pickedHere[0].name}` : `Change the type of ${itemsWord(pickedHere.length)}`}
+        description="A package is a set with a list of what is included. A single item is one dish, side or cake that can be ordered on its own. Past orders do not change."
+        confirmLabel="Change type"
+        cancelLabel="Cancel"
+        confirmLoading={bulkBusy}
+        confirmLoadingLabel="Changing"
+        onConfirm={() => void changeKind()}
+      >
+        <div className="grid gap-3 text-left">
+          <SelectMenu
+            label={pickedHere.length === 1 ? "Make it" : "Make them"}
+            value={kindTo}
+            onChange={(v) => {
+              setKindTo(v as ShopItemKind);
+              setBulkError("");
+            }}
+            options={[
+              { value: "ADDON", label: pickedHere.length === 1 ? "A single item" : "Single items", hint: "One dish, side or cake", badge: <Utensils aria-hidden size={18} strokeWidth={1.75} className="flex-none text-ember" /> },
+              { value: "PACKAGE", label: pickedHere.length === 1 ? "A package" : "Packages", hint: "A set, with what is included", badge: <Package aria-hidden size={18} strokeWidth={1.75} className="flex-none text-ember" /> },
+            ]}
+          />
+          {kindTo === "ADDON" && pickedHere.some((p) => p.kind === "PACKAGE" && p.includes.length > 0) && (
+            <p className="type-small m-0 text-cream-muted">{pickedHere.length === 1 ? "Its list of what is included is kept but not shown while it is a single item." : "Their lists of what is included are kept but not shown while they are single items."}</p>
           )}
           {bulkError && <p className="type-small m-0 text-cream">{bulkError}</p>}
         </div>
