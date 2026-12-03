@@ -279,10 +279,13 @@ export function OrderThanks({ initialOrder }: { initialOrder: ShopOrderPage }) {
             </dl>
           </section>
 
+          {/* With "Add more to this order" on the page, a second order button would read the same. */}
           <div className="flex flex-wrap gap-3">
-            <Button href="/order" variant="cream">
-              Order something else
-            </Button>
+            {!order.canAddMore && (
+              <Button href="/order" variant="cream">
+                Start a new order
+              </Button>
+            )}
             <Button href="/" variant="ghost">
               Back to home
             </Button>
