@@ -377,14 +377,17 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-/* Film grain overlay */
+/* Film grain overlay. Plain blending on purpose: mix-blend-mode over the whole screen made the
+   browser re-blend every pixel on every frame while anything moved (the intro photo trail ran at
+   about 30fps on big screens). A slightly lower opacity keeps the same faint texture. */
 .grain {
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 60;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
+  opacity: 0.035;
+  contain: strict;
+  transform: translateZ(0);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
