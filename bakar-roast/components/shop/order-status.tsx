@@ -14,6 +14,8 @@ import { formatRm, thanksPath } from "@/lib/shop";
 import { Modal } from "@/components/shop/modal";
 import { OrderSteps } from "@/components/shop/order-steps";
 import { CopyRow, KeepOrder, OrderSummary, useOrderLinks } from "@/components/shop/order-parts";
+import { SLOT_GONE_CODES, SlotHold } from "@/components/shop/slot-hold";
+import { ApiError } from "@/lib/api";
 
 type Method = "QR" | "BANK";
 
@@ -41,6 +43,11 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
 
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState<string | null>(null);
+  // Set when the time slot has gone: the page then asks for another date and time.
+  const [slotTaken, setSlotTaken] = useState<string | null>(null);
+  // "Payment made" was refused because the slot had gone: once a new time is saved, it is sent
+  // again by itself, so the claim (and the owner's alert) is never lost.
+  const [claimWaiting, setClaimWaiting] = useState(false);
   async function paymentMade() {
     setMarking(true);
     setMarkError(null);
@@ -48,7 +55,15 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
       await markShopOrderPaid(order.accessToken);
       router.push(thanksPath(order.accessToken));
     } catch (err) {
-      setMarkError(err instanceof Error ? err.message : "Could not save that. Please try again.");
+      if (err instanceof ApiError && err.code && SLOT_GONE_CODES.has(err.code)) {
+        setClaimWaiting(true);
+        setSlotTaken(err.message);
+        requestAnimationFrame(() =>
+          document.getElementById("pick-another-time")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        );
+      } else {
+        setMarkError(err instanceof Error ? err.message : "Could not save that. Please try again.");
+      }
       setMarking(false);
     }
   }
@@ -77,6 +92,18 @@ export function OrderStatus({ initialOrder }: { initialOrder: ShopOrderPage }) {
             <p className="m-0 text-[14px] text-cream-muted">
               Switching to your banking app is fine. This page stays saved to its link.
             </p>
+            <SlotHold
+              order={order}
+              onOrder={setOrder}
+              taken={slotTaken}
+              onTaken={setSlotTaken}
+              onMoved={() => {
+                if (claimWaiting) {
+                  setClaimWaiting(false);
+                  void paymentMade();
+                }
+              }}
+            />
             <div className="flex flex-wrap items-center gap-x-5 text-[15px]">
               <button
                 type="button"

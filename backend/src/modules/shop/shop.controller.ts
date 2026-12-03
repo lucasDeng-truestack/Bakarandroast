@@ -20,7 +20,7 @@ import { CustomerAuthGuard } from '../../common/guards/customer-auth.guard';
 import { OptionalAuthGuard } from '../../common/guards/optional-auth.guard';
 import { ShopService } from './shop.service';
 import { CreateShopOrderDto } from './dto/create-shop-order.dto';
-import { FindShopOrderDto } from './dto/shop-admin.dto';
+import { ChangeShopOrderTimeDto, FindShopOrderDto } from './dto/shop-admin.dto';
 
 /** Public Bakar & Roast shop API (the /order flow); writes are throttled. Sign-in is optional, except for `me`. */
 @Controller('shop')
@@ -103,6 +103,26 @@ export class ShopController {
   @SkipThrottle({ day: true })
   markPaid(@Param('accessToken') accessToken: string) {
     return this.shop.markCustomerPaid(accessToken);
+  }
+
+  /** "Keep my time slot": take the slot again for 15 minutes once the hold has run out. */
+  @Post('orders/:accessToken/hold')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 3600000 } })
+  @SkipThrottle({ day: true })
+  keepSlot(@Param('accessToken') accessToken: string) {
+    return this.shop.keepSlot(accessToken);
+  }
+
+  /** Move an unpaid order to another date and time, when its own slot was taken. */
+  @Post('orders/:accessToken/time')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 3600000 } })
+  @SkipThrottle({ day: true })
+  changeTime(@Param('accessToken') accessToken: string, @Body() dto: ChangeShopOrderTimeDto) {
+    return this.shop.changeTime(accessToken, dto);
   }
 
   /**

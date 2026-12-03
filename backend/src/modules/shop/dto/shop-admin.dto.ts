@@ -85,6 +85,15 @@ export class SetShopDayDto {
   note?: string | null;
 }
 
+/** Customer moves an unpaid order to another date and time (its slot was taken). */
+export class ChangeShopOrderTimeDto {
+  @Matches(DATE)
+  fulfilmentDate: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/)
+  timeSlot: string;
+}
+
 /** Public "Find my order": the order reference plus the phone number on it. */
 export class FindShopOrderDto {
   @IsString()

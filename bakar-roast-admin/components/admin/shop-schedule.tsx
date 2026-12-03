@@ -89,6 +89,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
     start: s.defaultHours.start,
     end: s.defaultHours.end,
     slot: s.slotMinutes,
+    capacity: String(s.slotCapacity),
   });
   const [v, setV] = useState(() => from(schedule));
   const [busy, setBusy] = useState(false);
@@ -104,6 +105,8 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
   };
 
   const notice = Number(v.notice) || 0;
+  const capacity = Number(v.capacity);
+  const capacityOk = Number.isInteger(capacity) && capacity >= 1 && capacity <= 50;
   const slots = previewSlots(v.start, v.end, v.slot);
   const today = klToday();
   const preOrder = v.ordersOpen !== "" && v.ordersOpen > today;
@@ -121,6 +124,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
           shopServeStart: v.start,
           shopServeEnd: v.end,
           shopSlotMinutes: v.slot,
+          shopSlotCapacity: capacity,
         }),
       );
       setSaved(true);
@@ -231,6 +235,25 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
             </div>
           </div>
         </div>
+        <Field
+          size="sm"
+          label="Orders per time slot"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={50}
+          value={v.capacity}
+          onChange={(e) => set("capacity", e.target.value)}
+          error={capacityOk ? undefined : "Enter a number from 1 to 50."}
+          help={
+            capacityOk
+              ? capacity === 1
+                ? "One order per slot. A slot closes while a customer is paying (15 minutes) and for good once they tap Payment made."
+                : `Up to ${capacity} orders per slot. Customers paying (15 minutes) and customers who tapped Payment made both count.`
+              : undefined
+          }
+          className="max-w-[260px]"
+        />
         <div className="grid gap-2">
           <span className="text-[14px] font-semibold">
             {slots.length === 0
@@ -255,7 +278,7 @@ function Setup({ schedule, onSaved }: { schedule: ShopSchedule; onSaved: () => v
             onClick={() => void save()}
             loading={busy}
             loadingLabel="Saving"
-            disabled={!dirty || busy || slots.length === 0}
+            disabled={!dirty || busy || slots.length === 0 || !capacityOk}
           >
             Save steps 1 and 2
           </Button>

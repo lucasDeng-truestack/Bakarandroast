@@ -13,6 +13,7 @@ import { nameCustomerFromOrder } from '../../common/customer-name';
 import { addDays, fromDateOnly, klToday, toDateOnly } from '../catering/catering.dates';
 import {
   SHOP_CATERER_DEFAULT,
+  SHOP_HOLD_MINUTES,
   catererOrder,
   SHOP_MAX_RECEIPTS,
   SHOP_PACKAGES_MAX,
@@ -24,6 +25,7 @@ import {
 import { CreateShopOrderDto } from './dto/create-shop-order.dto';
 import {
   CancelShopOrderDto,
+  ChangeShopOrderTimeDto,
   MarkShopPaymentDto,
   SetShopDayDto,
   ShopDateRangeDto,
@@ -71,6 +73,7 @@ type ShopRules = {
   serveStart: string;
   serveEnd: string;
   slotMinutes: number;
+  slotCapacity: number;
 };
 
 function newReference(): string {
@@ -104,6 +107,26 @@ function dueFor(total: Prisma.Decimal, choice: 'DEPOSIT' | 'FULL'): Prisma.Decim
     ? total
     : total.div(2).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
+
+/**
+ * The orders using a time slot: the customer tapped "Payment made", the owner confirmed money, or
+ * an unpaid order is still inside its hold. A cancelled order never uses one.
+ */
+const usesSlot = (now: Date): Prisma.ShopOrderWhereInput => ({
+  status: { not: 'CANCELLED' },
+  OR: [
+    { customerPaidAt: { not: null } },
+    { status: { in: ['DEPOSIT_PAID', 'PAID'] } },
+    { holdUntil: { gt: now } },
+  ],
+});
+
+const holdFrom = (now: Date): Date => new Date(now.getTime() + SHOP_HOLD_MINUTES * 60_000);
+
+const SLOT_TAKEN = {
+  code: 'SLOT_TAKEN',
+  message: 'That time was just taken. Please pick another time.',
+};
 
 /** Digits only, keeping a leading + if present. */
 function normalisePhone(raw: string): string {
@@ -149,6 +172,7 @@ export class ShopService {
         shopServeStart: true,
         shopServeEnd: true,
         shopSlotMinutes: true,
+        shopSlotCapacity: true,
       },
     });
     if (!row) return { ...SHOP_RULES_DEFAULT };
@@ -161,7 +185,61 @@ export class ShopService {
       serveStart: row.shopServeStart,
       serveEnd: row.shopServeEnd,
       slotMinutes: row.shopSlotMinutes,
+      slotCapacity: Math.max(1, row.shopSlotCapacity),
     };
+  }
+
+  /**
+   * Lock one date and time until the transaction ends, so counting who uses the slot and taking
+   * it is one step: two customers can never both get its last place.
+   */
+  private async lockSlot(tx: Prisma.TransactionClient, date: string, slot: string): Promise<void> {
+    const key = `shop-slot:${date}:${slot}`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+  }
+
+  /** Whether a slot has no place left, not counting `exceptId` (the order asking for it). */
+  private async slotFull(
+    tx: Prisma.TransactionClient,
+    date: string,
+    slot: string,
+    capacity: number,
+    now: Date,
+    exceptId?: string,
+  ): Promise<boolean> {
+    const used = await tx.shopOrder.count({
+      where: {
+        fulfilmentDate: toDateOnly(date),
+        timeSlot: slot,
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+        ...usesSlot(now),
+      },
+    });
+    return used >= capacity;
+  }
+
+  /** A date and time a customer may pick: inside the window, on an open day, an offered slot. */
+  private async checkWhen(date: string, slot: string, rules: ShopRules): Promise<void> {
+    const { minDate, maxDate } = this.window(rules);
+    if (date < minDate || date > maxDate) {
+      throw new BadRequestException({
+        code: 'DATE_OUT_OF_RANGE',
+        message: `Please pick a date between ${minDate} and ${maxDate}.`,
+      });
+    }
+    const slots = await this.slotsForDate(date, rules);
+    if (!slots) {
+      throw new BadRequestException({
+        code: 'DATE_CLOSED',
+        message: 'We are not taking orders for that date. Please pick another day.',
+      });
+    }
+    if (!slots.includes(slot)) {
+      throw new BadRequestException({
+        code: 'SLOT_UNAVAILABLE',
+        message: 'That time is not available for the date you picked. Please pick another.',
+      });
+    }
   }
 
   /**
@@ -244,16 +322,24 @@ export class ShopService {
     });
     const dayMap = new Map(overrides.map((d) => [fromDateOnly(d.date), d]));
     const defaultSlots = slotsBetween(rules.serveStart, rules.serveEnd, rules.slotMinutes);
+    // Slots with no place left are not offered: paid, claimed, or held by someone at checkout.
+    const used = await this.prisma.shopOrder.groupBy({
+      by: ['fulfilmentDate', 'timeSlot'],
+      where: { fulfilmentDate: { gte: toDateOnly(minDate), lte: toDateOnly(maxDate) }, ...usesSlot(new Date()) },
+      _count: { _all: true },
+    });
+    const usedBy = new Map(used.map((u) => [`${fromDateOnly(u.fulfilmentDate)}|${u.timeSlot}`, u._count._all]));
 
     const days: ShopAvailabilityDay[] = [];
     for (let d = minDate; d <= maxDate; d = addDays(d, 1)) {
       const o = dayMap.get(d);
       if (o?.closed) continue;
-      const slots =
+      const slots = (
         o && (o.serveStart || o.serveEnd)
           ? slotsBetween(o.serveStart ?? rules.serveStart, o.serveEnd ?? rules.serveEnd, rules.slotMinutes)
-          : defaultSlots;
-      if (slots.length === 0) continue; // serves nothing that day = closed
+          : defaultSlots
+      ).filter((s) => (usedBy.get(`${d}|${s}`) ?? 0) < rules.slotCapacity);
+      if (slots.length === 0) continue; // serves nothing that day, or every slot is taken
       days.push({ date: d, slots });
     }
     return { ...head, days };
@@ -282,27 +368,7 @@ export class ShopService {
         message: `Ordering opens on ${rules.ordersOpenDate}. Please come back then.`,
       });
     }
-    const { minDate, maxDate } = this.window(rules);
-    if (dto.fulfilmentDate < minDate || dto.fulfilmentDate > maxDate) {
-      throw new BadRequestException({
-        code: 'DATE_OUT_OF_RANGE',
-        message: `Please pick a date between ${minDate} and ${maxDate}.`,
-      });
-    }
-    // The shop has no capacity, so no day lock is needed: the date is either open or not.
-    const slots = await this.slotsForDate(dto.fulfilmentDate, rules);
-    if (!slots) {
-      throw new BadRequestException({
-        code: 'DATE_CLOSED',
-        message: 'We are not taking orders for that date. Please pick another day.',
-      });
-    }
-    if (!slots.includes(dto.timeSlot)) {
-      throw new BadRequestException({
-        code: 'SLOT_UNAVAILABLE',
-        message: 'That time is not available for the date you picked. Please pick another.',
-      });
-    }
+    await this.checkWhen(dto.fulfilmentDate, dto.timeSlot, rules);
 
     // Collapse duplicate package keys into one line with summed quantity.
     const quantities = new Map<string, number>();
@@ -347,31 +413,50 @@ export class ShopService {
 
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
-        const created = await this.prisma.shopOrder.create({
-          data: {
-            reference: newReference(),
-            accessToken: randomBytes(24).toString('base64url'),
-            idempotencyKey: dto.idempotencyKey ?? null,
-            type: dto.type,
-            addressLine1: isDelivery ? dto.addressLine1! : null,
-            addressLine2: isDelivery ? dto.addressLine2?.trim() || null : null,
-            city: isDelivery ? dto.city! : null,
-            state: isDelivery ? dto.state! : null,
-            postcode: isDelivery ? dto.postcode! : null,
-            deliveryNotes: dto.deliveryNotes?.trim() || null,
-            fulfilmentDate: toDateOnly(dto.fulfilmentDate),
-            timeSlot: dto.timeSlot,
-            customerName: dto.customerName.trim(),
-            customerPhone: normalisePhone(dto.customerPhone),
-            customerEmail: dto.customerEmail.trim().toLowerCase(),
-            userId,
-            subtotal,
-            total,
-            paymentChoice,
-            amountDue,
-            items: { create: itemRows },
-          },
-          include: { items: true },
+        // Count and take the slot under its lock, and keep it for SHOP_HOLD_MINUTES while the
+        // customer pays. A full slot is refused before anything is saved.
+        const created = await this.prisma.$transaction(async (tx) => {
+          await this.lockSlot(tx, dto.fulfilmentDate, dto.timeSlot);
+          const now = new Date();
+          // A double submit waits on the lock behind its twin: answer with that order, not with
+          // "taken" because of its hold.
+          if (dto.idempotencyKey) {
+            const twin = await tx.shopOrder.findUnique({
+              where: { idempotencyKey: dto.idempotencyKey },
+              include: { items: true },
+            });
+            if (twin) return twin;
+          }
+          if (await this.slotFull(tx, dto.fulfilmentDate, dto.timeSlot, rules.slotCapacity, now)) {
+            throw new ConflictException(SLOT_TAKEN);
+          }
+          return tx.shopOrder.create({
+            data: {
+              reference: newReference(),
+              accessToken: randomBytes(24).toString('base64url'),
+              idempotencyKey: dto.idempotencyKey ?? null,
+              type: dto.type,
+              addressLine1: isDelivery ? dto.addressLine1! : null,
+              addressLine2: isDelivery ? dto.addressLine2?.trim() || null : null,
+              city: isDelivery ? dto.city! : null,
+              state: isDelivery ? dto.state! : null,
+              postcode: isDelivery ? dto.postcode! : null,
+              deliveryNotes: dto.deliveryNotes?.trim() || null,
+              fulfilmentDate: toDateOnly(dto.fulfilmentDate),
+              timeSlot: dto.timeSlot,
+              customerName: dto.customerName.trim(),
+              customerPhone: normalisePhone(dto.customerPhone),
+              customerEmail: dto.customerEmail.trim().toLowerCase(),
+              userId,
+              subtotal,
+              total,
+              paymentChoice,
+              amountDue,
+              holdUntil: holdFrom(now),
+              items: { create: itemRows },
+            },
+            include: { items: true },
+          });
         });
         if (userId) await nameCustomerFromOrder(this.prisma, userId, created.customerName);
         // No email yet: the owner and the customer hear about the order once the customer taps
@@ -467,9 +552,29 @@ export class ShopService {
       throw new ConflictException('This order was cancelled.');
     }
     if (!order.customerPaidAt && order.status === 'AWAITING_PAYMENT') {
-      const { count } = await this.prisma.shopOrder.updateMany({
-        where: { id: order.id, customerPaidAt: null },
-        data: { customerPaidAt: new Date() },
+      const rules = await this.rules();
+      const date = fromDateOnly(order.fulfilmentDate);
+      const count = await this.prisma.$transaction(async (tx) => {
+        await this.lockSlot(tx, date, order.timeSlot);
+        const now = new Date();
+        // Read again under the lock: the hold, or the time itself, may have changed since.
+        const cur = await tx.shopOrder.findUnique({ where: { id: order.id } });
+        if (!cur || fromDateOnly(cur.fulfilmentDate) !== date || cur.timeSlot !== order.timeSlot) {
+          throw new ConflictException({ code: 'TRY_AGAIN', message: 'Your order just changed. Please try again.' });
+        }
+        // Past its hold, the slot is only theirs if nobody else has taken its last place.
+        const holding = cur.holdUntil != null && cur.holdUntil > now;
+        if (!holding && (await this.slotFull(tx, date, cur.timeSlot, rules.slotCapacity, now, cur.id))) {
+          throw new ConflictException({
+            code: 'SLOT_TAKEN',
+            message: 'Your time was taken while you were paying. Pick another time below. Your payment is safe.',
+          });
+        }
+        const { count } = await tx.shopOrder.updateMany({
+          where: { id: cur.id, customerPaidAt: null, status: 'AWAITING_PAYMENT' },
+          data: { customerPaidAt: now },
+        });
+        return count;
       });
       // Only the tap that recorded it sends the emails, so a double tap sends one of each: the
       // owner's "check your bank" alert and the customer's "we have your order".
@@ -480,6 +585,75 @@ export class ShopService {
         void this.email.shopOrderReceived({ ...order, items: order.items ?? [] });
       }
     }
+    return this.getPublicOrder(accessToken);
+  }
+
+  /**
+   * "Keep my time slot": an unpaid order whose hold has run out takes its slot again for another
+   * SHOP_HOLD_MINUTES, if the slot still has a place. A hold still running is left as it is, so a
+   * slot cannot be kept forever by tapping.
+   */
+  async keepSlot(accessToken: string): Promise<ShopOrderPage> {
+    const order = await this.findByToken(accessToken);
+    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt) return this.getPublicOrder(accessToken);
+    const rules = await this.rules();
+    const date = fromDateOnly(order.fulfilmentDate);
+    await this.checkWhen(date, order.timeSlot, rules);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockSlot(tx, date, order.timeSlot);
+      const now = new Date();
+      const cur = await tx.shopOrder.findUnique({ where: { id: order.id } });
+      if (!cur || cur.customerPaidAt || (cur.holdUntil && cur.holdUntil > now)) return;
+      if (fromDateOnly(cur.fulfilmentDate) !== date || cur.timeSlot !== order.timeSlot) return;
+      if (await this.slotFull(tx, date, cur.timeSlot, rules.slotCapacity, now, cur.id)) {
+        throw new ConflictException(SLOT_TAKEN);
+      }
+      await tx.shopOrder.update({ where: { id: cur.id }, data: { holdUntil: holdFrom(now) } });
+    });
+    return this.getPublicOrder(accessToken);
+  }
+
+  /**
+   * Move an unpaid order to another date and time, once its hold has run out (its slot was
+   * taken). The new slot is checked like checkout's and kept for SHOP_HOLD_MINUTES. Items and
+   * price do not change.
+   */
+  async changeTime(accessToken: string, dto: ChangeShopOrderTimeDto): Promise<ShopOrderPage> {
+    const order = await this.findByToken(accessToken);
+    if (order.status !== 'AWAITING_PAYMENT' || order.customerPaidAt) {
+      throw new ConflictException({
+        code: 'ORDER_LOCKED',
+        message: 'This order can no longer be changed here. Message us if you need a different time.',
+      });
+    }
+    const rules = await this.rules();
+    await this.checkWhen(dto.fulfilmentDate, dto.timeSlot, rules);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockSlot(tx, dto.fulfilmentDate, dto.timeSlot);
+      const now = new Date();
+      // Only once the hold has run out (the slot was lost), so moving back and forth can never
+      // keep a slot without paying.
+      const cur = await tx.shopOrder.findUnique({ where: { id: order.id } });
+      if (cur?.holdUntil && cur.holdUntil > now) {
+        throw new ConflictException({
+          code: 'HOLD_RUNNING',
+          message: 'Your time is still kept for you. Pay and tap Payment made.',
+        });
+      }
+      if (await this.slotFull(tx, dto.fulfilmentDate, dto.timeSlot, rules.slotCapacity, now, order.id)) {
+        throw new ConflictException(SLOT_TAKEN);
+      }
+      const { count } = await tx.shopOrder.updateMany({
+        where: { id: order.id, customerPaidAt: null, status: 'AWAITING_PAYMENT' },
+        data: { fulfilmentDate: toDateOnly(dto.fulfilmentDate), timeSlot: dto.timeSlot, holdUntil: holdFrom(now) },
+      });
+      if (count === 0) {
+        throw new ConflictException({
+          code: 'ORDER_LOCKED',
+          message: 'This order can no longer be changed here. Message us if you need a different time.',
+        });
+      }
+    });
     return this.getPublicOrder(accessToken);
   }
 
@@ -643,6 +817,7 @@ export class ShopService {
       windowDays: rules.windowDays,
       defaultHours: { start: rules.serveStart, end: rules.serveEnd },
       slotMinutes: rules.slotMinutes,
+      slotCapacity: rules.slotCapacity,
       minDate,
       maxDate,
       // Skip rows that carry no override (an open day at default hours), e.g. left by reopening

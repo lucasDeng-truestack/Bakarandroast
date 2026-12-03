@@ -260,6 +260,8 @@ export interface ShopSchedule {
   defaultHours: { start: string; end: string };
   /** Length of one time slot, in minutes. */
   slotMinutes: number;
+  /** How many orders one time slot takes. */
+  slotCapacity: number;
   minDate: string;
   maxDate: string;
   days: ShopScheduleDay[];
@@ -276,6 +278,7 @@ export interface ShopSettingsInput {
   shopServeEnd?: string;
   /** 30, 60, 90 or 120. */
   shopSlotMinutes?: number;
+  shopSlotCapacity?: number;
   /** Business WhatsApp number as typed. Empty string goes back to the built-in number. */
   shopWhatsappNumber?: string;
   /** Where customers pay. Empty string clears a field. */

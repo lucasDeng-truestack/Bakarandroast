@@ -65,6 +65,7 @@ export function toShopOrderPublic(o: ShopOrderRow): ShopOrderPublic {
     depositPaidAt: iso(o.depositPaidAt),
     fullyPaidAt: iso(o.fullyPaidAt),
     customerPaidAt: iso(o.customerPaidAt),
+    holdUntil: iso(o.holdUntil),
     inAccount: o.userId != null,
     receipts: [...(o.receipts ?? [])]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())

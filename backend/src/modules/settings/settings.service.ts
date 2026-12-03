@@ -260,6 +260,7 @@ export class SettingsService {
     shopServeStart?: string;
     shopServeEnd?: string;
     shopSlotMinutes?: number;
+    shopSlotCapacity?: number;
     shopWhatsappNumber?: string;
     shopBankName?: string;
     shopBankAccountName?: string;
@@ -292,6 +293,7 @@ export class SettingsService {
     if (dto.shopServeStart != null) data.shopServeStart = dto.shopServeStart;
     if (dto.shopServeEnd != null) data.shopServeEnd = dto.shopServeEnd;
     if (dto.shopSlotMinutes != null) data.shopSlotMinutes = dto.shopSlotMinutes;
+    if (dto.shopSlotCapacity != null) data.shopSlotCapacity = dto.shopSlotCapacity;
     if (Object.keys(data).length === 0) return this.getSettings();
 
     const settings = await this.prisma.systemSettings.findFirst({

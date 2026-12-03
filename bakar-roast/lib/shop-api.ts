@@ -100,6 +100,8 @@ export interface ShopOrderPublic {
   fullyPaidAt: string | null;
   /** When the customer tapped "I've made the payment". The owner still confirms it. */
   customerPaidAt: string | null;
+  /** Until when the time slot is kept for this unpaid order (ISO). Null or past: not kept. */
+  holdUntil: string | null;
   /** True once the order is saved to a customer account. */
   inAccount: boolean;
   receipts: ShopReceiptView[];
@@ -452,6 +454,17 @@ export const shopAdminReorderPackages = (token: string, ids: string[]) =>
 /** Save the order to the signed-in customer's account (409 ORDER_IN_OTHER_ACCOUNT if taken). */
 export const claimShopOrder = (accessToken: string, customerToken: string) =>
   api<ShopOrderPage>(`/shop/orders/${encodeURIComponent(accessToken)}/claim`, { method: "POST", token: customerToken });
+
+/** "Keep my time slot": takes the slot again for 15 minutes once the hold has run out (409 SLOT_TAKEN if gone). */
+export const keepShopSlot = (accessToken: string) =>
+  api<ShopOrderPage>(`/shop/orders/${encodeURIComponent(accessToken)}/hold`, { method: "POST" });
+
+/** Move an unpaid order to another date and time (409 SLOT_TAKEN if that one is full too). */
+export const changeShopOrderTime = (accessToken: string, fulfilmentDate: string, timeSlot: string) =>
+  api<ShopOrderPage>(`/shop/orders/${encodeURIComponent(accessToken)}/time`, {
+    method: "POST",
+    body: JSON.stringify({ fulfilmentDate, timeSlot }),
+  });
 
 /** "I've made the payment": records the customer's word on the order, for the owner to check. */
 export const markShopOrderPaid = (accessToken: string) =>

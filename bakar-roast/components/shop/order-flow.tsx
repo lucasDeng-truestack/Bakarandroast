@@ -440,14 +440,15 @@ export function OrderFlow({
       // A date/slot the owner changed between page load and submit: refresh the picker so the
       // customer sees the new options, and point the error at the field that is now wrong.
       const code = err instanceof ApiError ? err.code : undefined;
-      if (code === "DATE_CLOSED" || code === "SLOT_UNAVAILABLE" || code === "DATE_OUT_OF_RANGE") {
+      if (code === "DATE_CLOSED" || code === "SLOT_UNAVAILABLE" || code === "SLOT_TAKEN" || code === "DATE_OUT_OF_RANGE") {
         const fresh = await getShopAvailability().catch(() => null);
         if (fresh) setAvail(fresh);
         // The chosen time no longer applies to a date that was closed or moved: force a re-pick.
-        if (code !== "SLOT_UNAVAILABLE") setSlot("");
+        const slotGone = code === "SLOT_UNAVAILABLE" || code === "SLOT_TAKEN";
+        if (!slotGone) setSlot("");
         setErrors((prev) => ({
           ...prev,
-          [code === "SLOT_UNAVAILABLE" ? "slot" : "date"]:
+          [slotGone ? "slot" : "date"]:
             err instanceof Error ? err.message : "That is no longer available. Please pick again.",
         }));
         setSubmitError(null);

@@ -108,6 +108,8 @@ export type ShopSchedule = {
   defaultHours: { start: string; end: string };
   /** Length of one time slot, in minutes. */
   slotMinutes: number;
+  /** How many orders one time slot takes. */
+  slotCapacity: number;
   minDate: string;
   maxDate: string;
   days: ShopScheduleDay[];
@@ -159,6 +161,11 @@ export type ShopOrderPublic = {
   fullyPaidAt: string | null;
   /** When the customer said they have paid. The owner still confirms it. */
   customerPaidAt: string | null;
+  /**
+   * Until when the time slot is kept for this unpaid order (ISO). Null or past: not kept, so
+   * someone else may take the slot before this customer taps "Payment made".
+   */
+  holdUntil: string | null;
   /** True once the order is saved to a customer account (whose is never shown). */
   inAccount: boolean;
   receipts: ShopReceiptView[];

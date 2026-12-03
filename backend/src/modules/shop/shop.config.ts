@@ -49,7 +49,14 @@ export const SHOP_RULES_DEFAULT = {
   serveStart: '12:00',
   serveEnd: '20:00',
   slotMinutes: 60,
+  slotCapacity: 1,
 };
+
+/** How long checkout keeps a time slot for an unpaid order, and how long "keep my time slot" adds. */
+export const SHOP_HOLD_MINUTES = 15;
+
+/** Most orders the owner can let one time slot take. */
+export const SHOP_SLOT_CAPACITY_MAX = 50;
 
 /** Slot lengths the owner can choose, in minutes. */
 export const SHOP_SLOT_MINUTES = [30, 60, 90, 120] as const;

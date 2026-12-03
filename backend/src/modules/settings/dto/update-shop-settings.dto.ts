@@ -56,6 +56,13 @@ export class UpdateShopSettingsDto {
   @IsIn([30, 60, 90, 120])
   shopSlotMinutes?: number;
 
+  /** How many orders one time slot takes. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  shopSlotCapacity?: number;
+
   /**
    * Business WhatsApp number, as typed ("011-7512 6433" or "+60 11-7512 6433"); stored as digits
    * with the country code. Empty string goes back to the built-in default.

@@ -585,6 +585,8 @@ model SystemSettings {
   /// Length of one time slot in minutes (30, 60, 90 or 120). Slots run back to back from the
   /// serving start; a last piece shorter than a slot is not offered.
   shopSlotMinutes             Int      @default(60)
+  /// How many orders one time slot takes (1 = one order per slot).
+  shopSlotCapacity            Int      @default(1)
   /// Business WhatsApp number for the Bakar & Roast site, digits with country code
   /// ("601175126433"). Null = the built-in default. Bank and QR for /order payments reuse the
   /// cateringBank* and cateringPaymentQrUrl columns above (one set of details for the brand).
@@ -798,6 +800,10 @@ model ShopOrder {
   /// When the customer tapped "I've made the payment" (paid by transfer, maybe sent the receipt on
   /// WhatsApp). A claim only: the owner still confirms the money before the order proceeds.
   customerPaidAt DateTime?
+  /// The time slot is kept for this unpaid order until then (15 minutes from checkout, or from
+  /// "keep my time slot"). Null or past = not holding it. Claimed and paid orders hold their slot
+  /// regardless; a cancelled order never does.
+  holdUntil      DateTime?
   adminNotes     String?
   cancelledAt    DateTime?
   createdAt      DateTime           @default(now())
@@ -806,6 +812,7 @@ model ShopOrder {
   receipts       ShopReceipt[]
 
   @@index([status, createdAt])
+  @@index([fulfilmentDate, timeSlot])
   @@index([fulfilmentDate])
   @@index([customerPhone])
   @@index([userId])
