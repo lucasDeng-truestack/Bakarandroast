@@ -26,14 +26,7 @@ export default function HomePage() {
   return (
     <>
       <div className="relative">
-        <Hero copy={copy} centered action={
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <Button href={bookCta.href}>{bookCta.label}</Button>
-              <Button href="/find-order" variant="ghost">
-                Find my order
-              </Button>
-            </div>
-          } />
+        <Hero copy={copy} centered action={<Button href={bookCta.href}>{bookCta.label}</Button>} />
         {festive && (
           <>
             <PineTrees />

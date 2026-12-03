@@ -26,10 +26,12 @@ export function waLink(message?: string) {
 }
 
 // Header and phone menu, in this order. The wordmark links home.
-// Contact opens WhatsApp (external); "Who are we" scrolls to the intro on the home page.
+// Contact opens WhatsApp (external); "Who are we" scrolls to the intro on the home page;
+// "Find my order" opens an order from its reference and phone (/find-order).
 // "Order Now" is the ember CTA button (bookCta), so it is not repeated here.
 export const nav: { label: string; href: string; external?: boolean }[] = [
   { label: "Who are we", href: "/#who" },
+  { label: "Find my order", href: "/find-order" },
   { label: "Contact", href: waLink("Hi Bakar & Roast, I've got a question."), external: true },
 ];
 
