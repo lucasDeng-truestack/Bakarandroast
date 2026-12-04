@@ -28,6 +28,8 @@ export type ShopConfigPublic = {
   /** False while pre-orders have not opened yet; then `ordersOpenDate` is when they do. */
   ordersOpen: boolean;
   ordersOpenDate: string | null;
+  /** The owner's terms and conditions, plain text, or null when none are set. */
+  terms: string | null;
 };
 
 /** One package as the owner sees it in the admin, hidden ones included. */

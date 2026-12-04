@@ -38,6 +38,8 @@ export interface ShopConfigPublic {
   /** False while pre-orders have not opened; then `ordersOpenDate` is when they do. */
   ordersOpen: boolean;
   ordersOpenDate: string | null;
+  /** The owner's terms and conditions, plain text, agreed to in a pop-up before payment. Null = none. */
+  terms: string | null;
 }
 
 export interface ShopAvailabilityDay {
@@ -307,6 +309,7 @@ export interface ShopSettingsInput {
   shopPaymentQrUrl?: string;
   /** Full pickup address. Empty string clears it. */
   shopPickupAddress?: string;
+  shopTerms?: string;
   shopNotifyEmail?: string;
 }
 

@@ -267,6 +267,7 @@ export class SettingsService {
     shopBankAccountNumber?: string;
     shopPaymentQrUrl?: string;
     shopPickupAddress?: string;
+    shopTerms?: string;
     shopNotifyEmail?: string;
   }) {
     const data: Prisma.SystemSettingsUpdateInput &
@@ -281,6 +282,7 @@ export class SettingsService {
     if (dto.shopBankAccountNumber != null) data.cateringBankAccountNumber = text(dto.shopBankAccountNumber);
     if (dto.shopPaymentQrUrl != null) data.cateringPaymentQrUrl = text(dto.shopPaymentQrUrl);
     if (dto.shopPickupAddress != null) data.shopPickupAddress = text(dto.shopPickupAddress);
+    if (dto.shopTerms != null) data.shopTerms = text(dto.shopTerms.replace(/\r\n/g, '\n'));
     // Shared with the (retired) catering alerts: one inbox for owner emails.
     if (dto.shopNotifyEmail != null) data.cateringNotifyEmail = text(dto.shopNotifyEmail)?.toLowerCase() ?? null;
     if (dto.shopEarliestDate != null) data.shopEarliestDate = dto.shopEarliestDate;

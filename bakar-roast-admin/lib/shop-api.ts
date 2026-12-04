@@ -301,6 +301,8 @@ export interface ShopSettingsInput {
   shopPaymentQrUrl?: string;
   /** Full pickup address. Empty string clears it. */
   shopPickupAddress?: string;
+  /** Terms and conditions shown before payment. Empty string clears them. */
+  shopTerms?: string;
   shopNotifyEmail?: string;
 }
 
@@ -313,6 +315,8 @@ export interface ShopContactSettings {
   cateringBankAccountNumber: string | null;
   cateringPaymentQrUrl: string | null;
   shopPickupAddress: string | null;
+  /** Terms and conditions customers agree to before payment, or null for none. */
+  shopTerms: string | null;
   /** Inbox for new-order and "payment made" emails (shared with the old catering alerts). */
   cateringNotifyEmail: string | null;
 }

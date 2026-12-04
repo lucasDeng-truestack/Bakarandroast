@@ -306,6 +306,10 @@ export class ShopService {
       orderBy: PACKAGE_ORDER,
       take: SHOP_PACKAGES_MAX,
     });
+    const settings = await this.prisma.systemSettings.findFirst({
+      orderBy: { id: 'asc' },
+      select: { shopTerms: true },
+    });
     return {
       packages: packages.map((p) => ({
         key: p.id,
@@ -325,6 +329,7 @@ export class ShopService {
       defaultHours: { start: rules.serveStart, end: rules.serveEnd },
       ordersOpen: this.ordersOpen(rules),
       ordersOpenDate: rules.ordersOpenDate,
+      terms: settings?.shopTerms?.trim() || null,
     };
   }
 

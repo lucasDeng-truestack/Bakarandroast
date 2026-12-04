@@ -29,6 +29,7 @@ type Draft = {
   qrUrl: string;
   whatsapp: string;
   pickupAddress: string;
+  terms: string;
   notifyEmail: string;
 };
 
@@ -47,13 +48,14 @@ const toDraft = (s: ShopContactSettings): Draft => ({
   qrUrl: s.cateringPaymentQrUrl ?? "",
   whatsapp: s.shopWhatsappNumber ? `+${s.shopWhatsappNumber}` : "",
   pickupAddress: s.shopPickupAddress ?? "",
+  terms: s.shopTerms ?? "",
   notifyEmail: s.cateringNotifyEmail ?? "",
 });
 
 const same = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((k) => a[k].trim() === b[k].trim());
 
-export type ShopSettingsSection = "payment" | "contact";
+export type ShopSettingsSection = "payment" | "contact" | "terms";
 
 /** What the Settings tabs show for this brand: edits waiting, and no saved way to pay. */
 export type ShopSettingsStatus = { dirty: boolean; noPay: boolean };
@@ -61,7 +63,8 @@ export type ShopSettingsStatus = { dirty: boolean; noPay: boolean };
 /**
  * Where Bakar & Roast customers pay and how they reach the business: bank details and the
  * payment QR shown on every unpaid order (Payment), and the WhatsApp number behind every
- * "message us" link (Contact). One draft covers both sections and both stay mounted, so
+ * "message us" link (Contact), and the terms customers agree to before paying (Terms). One
+ * draft covers every section and both stay mounted, so
  * switching between them keeps what was typed. Nothing saves until Save is pressed.
  */
 export function ShopSettingsForm({
@@ -134,6 +137,7 @@ export function ShopSettingsForm({
           shopPaymentQrUrl: d.qrUrl.trim(),
           shopWhatsappNumber: d.whatsapp.trim(),
           shopPickupAddress: d.pickupAddress.trim(),
+          shopTerms: d.terms.trim(),
           shopNotifyEmail: d.notifyEmail.trim(),
         }),
       );
@@ -141,7 +145,7 @@ export function ShopSettingsForm({
       const fresh = toDraft(await run((t) => shopAdminGetContactSettings(t)));
       setBase(fresh);
       setD(fresh);
-      setNotice({ tone: "ok", title: "Saved.", help: "Unpaid orders show the new payment details right away. WhatsApp links on the site follow within a minute." });
+      setNotice({ tone: "ok", title: "Saved.", help: "Unpaid orders show the new payment details and terms right away. WhatsApp links on the site follow within a minute." });
     } catch (err) {
       if (!isSessionGone(err)) setNotice({ tone: "error", ...describeError(err) });
     } finally {
@@ -150,6 +154,10 @@ export function ShopSettingsForm({
   };
 
   const qr = imageSrc(localUploadPath(d.qrUrl));
+  const termsParas = d.terms
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean);
   const nothingToPayWith = !d.accountNumber.trim() && !d.qrUrl.trim();
 
   return (
@@ -292,6 +300,61 @@ export function ShopSettingsForm({
           </Block>
         </div>
 
+        <div className={cn("grid min-w-0 content-start gap-4", section !== "terms" && "hidden")}>
+          <Block title="Terms and conditions">
+            <TextareaField
+              size="sm"
+              label="What customers agree to before paying"
+              optional
+              rows={12}
+              maxLength={20000}
+              placeholder={"Deposit\nA 50% deposit confirms your order. The balance is due on the day.\n\nCancellations\nOrders cannot be cancelled within 2 days of the date."}
+              help="Leave a blank line between paragraphs. Leave it empty to show no terms."
+              value={d.terms}
+              onChange={(e) => set({ terms: e.target.value })}
+            />
+            <p className="type-small m-0 text-cream-faint">{d.terms.length.toLocaleString()} of 20,000 characters</p>
+          </Block>
+
+          <Block title="How customers see it">
+            {termsParas.length > 0 ? (
+              <>
+                <p className="type-small m-0 text-cream-muted">
+                  This pop-up opens when they tap &ldquo;Continue to payment&rdquo;. The order is placed only after
+                  they agree.
+                </p>
+                {/* A picture of the pop-up, not the real one: nothing in it can be pressed. */}
+                <div
+                  aria-label="Preview of the terms pop-up"
+                  className="grid max-w-[520px] gap-4 rounded-card-md border border-cream-faint bg-ink p-5"
+                >
+                  <div className="grid gap-1">
+                    <span className="type-admin-meta text-cream-faint">Before you pay</span>
+                    <b className="text-xl font-semibold text-cream">Terms and conditions</b>
+                  </div>
+                  <div className="grid max-h-[320px] gap-3 overflow-y-auto pr-1">
+                    {termsParas.map((para, i) => (
+                      <p key={i} className="m-0 whitespace-pre-line text-cream-muted [overflow-wrap:anywhere]">
+                        {para}
+                      </p>
+                    ))}
+                  </div>
+                  <div aria-hidden className="flex flex-wrap items-center justify-end gap-3 border-t border-ink-line pt-4">
+                    <span className="font-semibold text-cream-muted">Back</span>
+                    <span className="inline-flex min-h-10 items-center rounded-full bg-ember px-4 font-semibold text-ink">
+                      I agree, continue to payment
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="m-0 rounded-card-sm border border-dashed border-cream-faint p-5 text-cream-muted">
+                No terms yet. Customers go straight from checkout to payment, with no pop-up.
+              </p>
+            )}
+          </Block>
+        </div>
+
         <SettingsRail
           title="On the order page"
           rows={[
@@ -301,6 +364,7 @@ export function ShopSettingsForm({
             railRow("QR", base.qrUrl.trim() ? "Uploaded" : "", "None"),
             railRow("WhatsApp", showPhone(base.whatsapp), "Built-in number"),
             railRow("Pickup address", base.pickupAddress, "Area only"),
+            railRow("Terms", base.terms.trim() ? "Shown before payment" : "", "None"),
             railRow("Order emails", base.notifyEmail, "Not sent"),
           ]}
           note="What customers see now. It updates after you save."
@@ -335,7 +399,7 @@ export function ShopSettingsForm({
           Discard changes
         </Button>
         <span className="type-small text-cream-muted">
-          {dirty ? "You have changes that are not saved. They cover Payment and Contact." : "Nothing changes on the site until you save."}
+          {dirty ? "You have changes that are not saved. They cover Payment, Contact and Terms." : "Nothing changes on the site until you save."}
         </span>
       </div>
     </>

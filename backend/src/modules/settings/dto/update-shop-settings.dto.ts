@@ -102,6 +102,12 @@ export class UpdateShopSettingsDto {
   @MaxLength(300)
   shopPickupAddress?: string;
 
+  /** Terms and conditions for /order, plain text. Empty string clears them. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  shopTerms?: string;
+
   /** Where new-order and "payment made" emails go (any inbox, e.g. a personal one). Empty clears it. */
   @IsOptional()
   @ValidateIf((o: UpdateShopSettingsDto) => o.shopNotifyEmail !== '')

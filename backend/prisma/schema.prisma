@@ -594,6 +594,9 @@ model SystemSettings {
   /// Where pickup orders are collected, in full. Shown to the customer only after they say they
   /// have paid (the thank-you page). Null = only the area (SHOP_PICKUP_AREA) is shown.
   shopPickupAddress           String?
+  /// Terms and conditions for /order, as the owner typed them (plain text, blank lines between
+  /// paragraphs). Shown on the menu, at checkout and on /terms. Null = no terms shown.
+  shopTerms                   String?
   updatedAt                   DateTime @updatedAt
 }
 

@@ -13,7 +13,7 @@ import { Container } from "@/components/ui/band";
 import { PhotoSlot } from "@/components/ui/photo-slot";
 import { Modal } from "@/components/shop/modal";
 import Link from "next/link";
-import { accountCopy, beforeYouOrder } from "@/lib/content";
+import { accountCopy } from "@/lib/content";
 import { useCustomer } from "@/components/account/use-customer";
 import { OrderSteps } from "@/components/shop/order-steps";
 import { TreeMark } from "@/components/festive";
@@ -192,10 +192,12 @@ export function OrderFlow({
   // Delivery or pickup is the last question at checkout, just before payment.
   const [methodChosen, setMethodChosen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
-  // "Before you order": open, and read on this visit (so going back and forth does not repeat it).
-  const showNotes = beforeYouOrder.ready || process.env.NODE_ENV !== "production";
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [notesRead, setNotesRead] = useState(false);
+  // The owner's terms and conditions (Settings in the admin): a pop-up the customer agrees to
+  // before the order is saved and they go on to payment. None set = no pop-up. Agreed once per
+  // visit, so a retry after an error does not ask again.
+  const terms = config.terms?.trim() || null;
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [addr, setAddr] = useState({ line1: "", line2: "", city: "", state: "Selangor", postcode: "" });
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -407,8 +409,7 @@ export function OrderFlow({
     return e;
   }
 
-  /** From the menu to checkout. Needs something in the order. The "Before you order" card shows
-   * first, once per visit, when it is switched on (always on a local dev server, for review). */
+  /** From the menu to checkout. Needs something in the order. */
   function goCheckout() {
     setSubmitError(null);
     if (cart.length === 0) {
@@ -416,14 +417,10 @@ export function OrderFlow({
       return;
     }
     setErrors({});
-    if (showNotes && !notesRead) {
-      setNotesOpen(true);
-      return;
-    }
     setView("checkout");
   }
 
-  async function placeOrder() {
+  async function placeOrder(agreed = termsAgreed) {
     if (!canPlace) return;
     const e = validate();
     setErrors(e);
@@ -434,6 +431,10 @@ export function OrderFlow({
       else if (e.date || e.slot) scrollToId("order-when");
       else if (e.name || e.phone || e.email) scrollToId("order-details");
       else scrollToId("order-method");
+      return;
+    }
+    if (terms && !agreed) {
+      setTermsOpen(true);
       return;
     }
     setSubmitting(true);
@@ -587,7 +588,7 @@ export function OrderFlow({
 
   const placeButton = (block: boolean) => (
     <Button
-      onClick={placeOrder}
+      onClick={() => void placeOrder()}
       loading={submitting}
       loadingLabel="One moment"
       disabled={submitting || !canPlace}
@@ -1019,39 +1020,39 @@ export function OrderFlow({
       )}
 
 
-      <Modal
-        open={notesOpen}
-        onClose={() => setNotesOpen(false)}
-        eyebrow={beforeYouOrder.ready ? undefined : "Draft, only shown while testing"}
-        title={beforeYouOrder.title}
-        footer={
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <Button variant="ghost" size="sm" onClick={() => setNotesOpen(false)}>
-              Back to the menu
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setNotesRead(true);
-                setNotesOpen(false);
-                setView("checkout");
-              }}
-            >
-              {beforeYouOrder.confirm}
-            </Button>
+      {terms && (
+        <Modal
+          open={termsOpen}
+          onClose={() => setTermsOpen(false)}
+          eyebrow="Before you pay"
+          title="Terms and conditions"
+          footer={
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <Button variant="ghost" size="sm" onClick={() => setTermsOpen(false)}>
+                Back
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setTermsAgreed(true);
+                  setTermsOpen(false);
+                  void placeOrder(true);
+                }}
+              >
+                I agree, continue to payment
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid gap-4">
+            {terms.split(/\n\s*\n/).map((para, i) => (
+              <p key={i} className="m-0 whitespace-pre-line text-cream-muted">
+                {para.trim()}
+              </p>
+            ))}
           </div>
-        }
-      >
-        <div className="grid gap-5">
-          <p className="m-0 text-cream-muted">{beforeYouOrder.intro}</p>
-          {beforeYouOrder.sections.map((sec) => (
-            <section key={sec.heading} className="grid gap-1">
-              <h3 className="m-0 text-lg font-semibold text-cream">{sec.heading}</h3>
-              <p className="m-0 whitespace-pre-line text-cream-muted">{sec.body}</p>
-            </section>
-          ))}
-        </div>
-      </Modal>
+        </Modal>
+      )}
 
       <Modal
         open={!!detail}
