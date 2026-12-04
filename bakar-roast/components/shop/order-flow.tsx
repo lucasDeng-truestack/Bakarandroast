@@ -193,10 +193,12 @@ export function OrderFlow({
   const [methodChosen, setMethodChosen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   // The owner's terms and conditions (Settings in the admin): a pop-up the customer agrees to
-  // before the order is saved and they go on to payment. None set = no pop-up. Agreed once per
-  // visit, so a retry after an error does not ask again.
+  // every time they tap Checkout on the menu. None set = no pop-up. A visit that starts on the
+  // checkout view (a restored draft) never tapped Checkout, so placing the order asks instead.
   const terms = config.terms?.trim() || null;
   const [termsOpen, setTermsOpen] = useState(false);
+  /** What agreeing leads to: the checkout view, or placing the order. */
+  const [termsFor, setTermsFor] = useState<"checkout" | "place">("checkout");
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [addr, setAddr] = useState({ line1: "", line2: "", city: "", state: "Selangor", postcode: "" });
   const [deliveryNotes, setDeliveryNotes] = useState("");
@@ -417,6 +419,11 @@ export function OrderFlow({
       return;
     }
     setErrors({});
+    if (terms) {
+      setTermsFor("checkout");
+      setTermsOpen(true);
+      return;
+    }
     setView("checkout");
   }
 
@@ -434,6 +441,7 @@ export function OrderFlow({
       return;
     }
     if (terms && !agreed) {
+      setTermsFor("place");
       setTermsOpen(true);
       return;
     }
@@ -1024,22 +1032,23 @@ export function OrderFlow({
         <Modal
           open={termsOpen}
           onClose={() => setTermsOpen(false)}
-          eyebrow="Before you pay"
+          eyebrow="Before you check out"
           title="Terms and conditions"
           footer={
             <div className="flex flex-wrap items-center justify-end gap-3">
               <Button variant="ghost" size="sm" onClick={() => setTermsOpen(false)}>
-                Back
+                {termsFor === "checkout" ? "Back to the menu" : "Back"}
               </Button>
               <Button
                 size="sm"
                 onClick={() => {
                   setTermsAgreed(true);
                   setTermsOpen(false);
-                  void placeOrder(true);
+                  if (termsFor === "checkout") setView("checkout");
+                  else void placeOrder(true);
                 }}
               >
-                I agree, continue to payment
+                I agree, continue
               </Button>
             </div>
           }

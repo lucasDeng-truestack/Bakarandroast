@@ -304,7 +304,7 @@ export function ShopSettingsForm({
           <Block title="Terms and conditions">
             <TextareaField
               size="sm"
-              label="What customers agree to before paying"
+              label="What customers agree to at checkout"
               optional
               rows={12}
               maxLength={20000}
@@ -320,7 +320,7 @@ export function ShopSettingsForm({
             {termsParas.length > 0 ? (
               <>
                 <p className="type-small m-0 text-cream-muted">
-                  This pop-up opens when they tap &ldquo;Continue to payment&rdquo;. The order is placed only after
+                  This pop-up opens every time they tap &ldquo;Checkout&rdquo; on the menu. They go on only after
                   they agree.
                 </p>
                 {/* A picture of the pop-up, not the real one: nothing in it can be pressed. */}
@@ -329,7 +329,7 @@ export function ShopSettingsForm({
                   className="grid max-w-[520px] gap-4 rounded-card-md border border-cream-faint bg-ink p-5"
                 >
                   <div className="grid gap-1">
-                    <span className="type-admin-meta text-cream-faint">Before you pay</span>
+                    <span className="type-admin-meta text-cream-faint">Before you check out</span>
                     <b className="text-xl font-semibold text-cream">Terms and conditions</b>
                   </div>
                   <div className="grid max-h-[320px] gap-3 overflow-y-auto pr-1">
@@ -340,9 +340,9 @@ export function ShopSettingsForm({
                     ))}
                   </div>
                   <div aria-hidden className="flex flex-wrap items-center justify-end gap-3 border-t border-ink-line pt-4">
-                    <span className="font-semibold text-cream-muted">Back</span>
+                    <span className="font-semibold text-cream-muted">Back to the menu</span>
                     <span className="inline-flex min-h-10 items-center rounded-full bg-ember px-4 font-semibold text-ink">
-                      I agree, continue to payment
+                      I agree, continue
                     </span>
                   </div>
                 </div>
@@ -364,7 +364,7 @@ export function ShopSettingsForm({
             railRow("QR", base.qrUrl.trim() ? "Uploaded" : "", "None"),
             railRow("WhatsApp", showPhone(base.whatsapp), "Built-in number"),
             railRow("Pickup address", base.pickupAddress, "Area only"),
-            railRow("Terms", base.terms.trim() ? "Shown before payment" : "", "None"),
+            railRow("Terms", base.terms.trim() ? "Shown at checkout" : "", "None"),
             railRow("Order emails", base.notifyEmail, "Not sent"),
           ]}
           note="What customers see now. It updates after you save."
