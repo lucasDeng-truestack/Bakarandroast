@@ -79,7 +79,10 @@ export function TrackOrderView() {
       void fetchOrders(activePhone, { silent: true });
     };
 
-    const id = setInterval(run, POLL_MS);
+    // Not in a background tab (it would keep the database awake); coming back refreshes below.
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") run();
+    }, POLL_MS);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {

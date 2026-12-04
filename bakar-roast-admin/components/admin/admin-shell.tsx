@@ -142,14 +142,31 @@ function Frame({ session, children }: { session: AdminSession; children: ReactNo
     );
   }, [run]);
 
+  // Only while the admin is on screen: a background tab polling every minute keeps the database
+  // awake around the clock (it sleeps after 5 idle minutes, and the free plan has limited hours).
+  // Coming back to the tab refreshes at once, so the counts are never stale when looked at.
   useEffect(() => {
     const tick = () => {
       refreshOrdersPending();
       refreshShopToConfirm();
     };
-    tick();
-    const t = setInterval(tick, POLL_MS);
-    return () => clearInterval(t);
+    let t: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (t !== undefined) return;
+      tick();
+      t = setInterval(tick, POLL_MS);
+    };
+    const stop = () => {
+      clearInterval(t);
+      t = undefined;
+    };
+    const onVisibility = () => (document.visibilityState === "visible" ? start() : stop());
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [refreshOrdersPending, refreshShopToConfirm]);
 
   useEffect(() => setDrawer(false), [pathname]);

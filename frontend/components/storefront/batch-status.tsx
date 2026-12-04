@@ -13,6 +13,7 @@ import { ArrowRight, Flame, Clock, Moon } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { getCanOrder, type CanOrderResponse } from "@/services/orders.service";
 import { cn } from "@/lib/utils";
+import { everyWhileVisible } from "@/lib/visible-interval";
 
 /* ────────────────────────────────────────────────────────────────────────
  * Batch status is the storefront's ordering gate. One provider polls
@@ -45,11 +46,11 @@ export function BatchStatusProvider({ children }: { children: ReactNode }) {
         .catch(() => {
           if (!cancelled) setLoading(false);
         });
-    load();
-    const id = setInterval(load, 60_000);
+    // Paused in a background tab, so an open tab does not keep the database awake.
+    const stop = everyWhileVisible(load, 60_000);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stop();
     };
   }, []);
 

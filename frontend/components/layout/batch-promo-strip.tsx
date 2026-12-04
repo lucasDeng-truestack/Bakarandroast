@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Flame, ArrowRight } from "lucide-react";
 import { getCanOrder, type CanOrderResponse } from "@/services/orders.service";
 import { cn } from "@/lib/utils";
+import { everyWhileVisible } from "@/lib/visible-interval";
 
 /** Active batch close time in the visitor's locale, e.g. "6:00 PM". */
 function closeTimeLabel(iso: string): string {
@@ -83,11 +84,11 @@ export function BatchPromoStrip() {
         .catch(() => {
           /* keep neutral default on failure */
         });
-    load();
-    const id = setInterval(load, 60_000);
+    // Paused in a background tab, so an open tab does not keep the database awake.
+    const stop = everyWhileVisible(load, 60_000);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stop();
     };
   }, []);
 

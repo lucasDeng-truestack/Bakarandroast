@@ -26,6 +26,7 @@ import { normalizeMenuSlug } from "@/lib/menu-slug";
 import { getMenu } from "@/services/menu.service";
 import { getCanOrder, type CanOrderResponse } from "@/services/orders.service";
 import { formatBatchLabel } from "@/lib/batch-display";
+import { everyWhileVisible } from "@/lib/visible-interval";
 
 const UNCATEGORISED = "More items";
 
@@ -83,11 +84,11 @@ export function MenuPageView({ menuItems, canOrder, settings }: MenuPageViewProp
           setMenuRefreshError(true);
         });
     };
-    refresh();
-    const id = setInterval(refresh, 30_000);
+    // Paused in a background tab, so an open tab does not keep the database awake.
+    const stop = everyWhileVisible(refresh, 30_000);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stop();
     };
   }, []);
 
