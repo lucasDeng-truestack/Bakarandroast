@@ -226,6 +226,8 @@ export const getShopOrder = (accessToken: string) =>
 export interface ShopOrderAdmin extends ShopOrderPublic {
   id: string;
   adminNotes: string | null;
+  /** When the owner marked it completed (picked up or delivered), or null. */
+  completedAt: string | null;
   updatedAt: string;
 }
 
@@ -245,6 +247,13 @@ export const shopAdminMarkPayment = (token: string, id: string, stage: ShopPayme
     token,
     method: "POST",
     body: JSON.stringify({ stage }),
+  });
+
+/** Mark a paid order completed (picked up or delivered), or move it back to Confirmed. */
+export const shopAdminSetCompleted = (token: string, id: string, done: boolean) =>
+  api<ShopOrderAdmin>(`/shop/admin/orders/${id}/${done ? "complete" : "uncomplete"}`, {
+    token,
+    method: "POST",
   });
 
 export const shopAdminCancel = (token: string, id: string, reason?: string) =>

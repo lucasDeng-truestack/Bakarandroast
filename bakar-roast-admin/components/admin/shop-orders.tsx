@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CalendarClock, MapPin, MessageCircle, Phone, Plus, Search, ShoppingBag, X } from "lucide-react";
+import { CalendarClock, CircleCheck, MapPin, MessageCircle, Phone, Plus, Search, ShoppingBag, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   shopAdminCancel,
   shopAdminListOrders,
   shopAdminMarkPayment,
+  shopAdminSetCompleted,
   SHOP_CATERER_DEFAULT,
   type ShopOrderAdmin,
 } from "@/lib/shop-api";
@@ -22,10 +23,11 @@ import type { Notice } from "@/components/admin/bun-theory/order-parts";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { useHouseKitchen } from "@/components/admin/shop-packages";
 
-type Tab = "AWAITING_PAYMENT" | "CONFIRMED";
+type Tab = "AWAITING_PAYMENT" | "CONFIRMED" | "COMPLETED";
 const TABS: { key: Tab; label: string }[] = [
   { key: "AWAITING_PAYMENT", label: "Pending confirmation" },
   { key: "CONFIRMED", label: "Confirmed" },
+  { key: "COMPLETED", label: "Completed" },
 ];
 
 /** Today in Malaysia, YYYY-MM-DD, to match fulfilment dates. */
@@ -139,6 +141,8 @@ function OrderCard({
   };
 
   const hot = claimed(order);
+  const paid = order.status === "DEPOSIT_PAID" || order.status === "PAID";
+  const owing = order.status === "DEPOSIT_PAID" ? parseFloat(balanceOf(order)) : 0;
   const half = order.paymentChoice !== "FULL";
   const address =
     order.type === "DELIVERY" && order.address
@@ -170,6 +174,19 @@ function OrderCard({
                 Add-on to {order.addOnTo.reference}
               </span>
             )}
+            {order.completedAt ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[rgb(40_110_70/0.14)] px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-[rgb(30_95_58)]">
+                <CircleCheck aria-hidden size={14} strokeWidth={2} />
+                Completed
+              </span>
+            ) : (
+              paid &&
+              order.fulfilmentDate < klToday() && (
+                <span className="rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-cream-muted">
+                  Day passed
+                </span>
+              )
+            )}
             {hot ? (
               <span className="rounded-full bg-ember px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ink">
                 Says paid · check bank
@@ -178,7 +195,7 @@ function OrderCard({
               <span className="rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-cream-muted">Not paid yet</span>
             ) : order.status === "DEPOSIT_PAID" ? (
               <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ember">
-                {parseFloat(balanceOf(order)) > 0 ? `Deposit in · collect ${formatRm(balanceOf(order))}` : "Paid · not marked complete"}
+                {parseFloat(balanceOf(order)) > 0 ? `Deposit in · collect ${formatRm(balanceOf(order))}` : "Paid · nothing to collect"}
               </span>
             ) : (
               <span className="rounded-full bg-[rgb(40_110_70/0.14)] px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-[rgb(30_95_58)]">
@@ -297,6 +314,30 @@ function OrderCard({
             </Button>
           </div>
         )}
+        {paid && !order.completedAt && (
+          <div className="flex">
+            <Button
+              size="sm"
+              variant={order.status === "PAID" ? "ember" : "cream"}
+              chip={false}
+              loading={busy === "complete"}
+              loadingLabel="Saving"
+              disabled={!!busy}
+              onClick={() =>
+                void act(
+                  "complete",
+                  owing > 0
+                    ? `${order.reference} is under Completed. ${formatRm(balanceOf(order))} is still to collect.`
+                    : `${order.reference} is under Completed now.`,
+                  (t) => shopAdminSetCompleted(t, order.id, true),
+                )
+              }
+              className="max-sm:w-full"
+            >
+              {order.type === "DELIVERY" ? "Delivered · mark completed" : "Picked up · mark completed"}
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <a href={wa} target="_blank" rel="noreferrer" className={CONTACT} aria-label={`WhatsApp ${order.customerName} (opens in a new tab)`}>
             <MessageCircle aria-hidden size={17} strokeWidth={1.75} className="text-ember" />
@@ -306,7 +347,24 @@ function OrderCard({
             <Phone aria-hidden size={16} strokeWidth={1.75} className="text-ember" />
             {order.customerPhone}
           </a>
-          {order.status !== "PAID" && order.status !== "CANCELLED" && (
+          {order.completedAt ? (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() =>
+                void act(
+                  "uncomplete",
+                  order.fulfilmentDate < klToday()
+                    ? `${order.reference} is no longer marked completed. Its day has passed, so it stays under Completed.`
+                    : `${order.reference} is back under Confirmed.`,
+                  (t) => shopAdminSetCompleted(t, order.id, false),
+                )
+              }
+              className="ml-auto inline-flex min-h-11 items-center px-2 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream disabled:opacity-50"
+            >
+              {busy === "uncomplete" ? "Saving…" : "Not completed? Undo"}
+            </button>
+          ) : order.status !== "PAID" && order.status !== "CANCELLED" && (
             <button
               type="button"
               disabled={!!busy}
@@ -353,11 +411,10 @@ const GRID = "grid items-start gap-3 xl:grid-cols-2";
 export function ShopOrdersScreen() {
   // Home links here with ?tab=confirmed. The admin renders on the client only, so reading the
   // address in the first render is safe.
-  const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "confirmed"
-      ? "CONFIRMED"
-      : "AWAITING_PAYMENT",
-  );
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tab") : null;
+    return asked === "confirmed" ? "CONFIRMED" : asked === "completed" ? "COMPLETED" : "AWAITING_PAYMENT";
+  });
   const { refreshShopToConfirm } = useAdmin();
   const { house } = useHouseKitchen();
   const [query, setQuery] = useState("");
@@ -366,26 +423,30 @@ export function ShopOrdersScreen() {
   // refreshes that tab quietly in the background (the list stays on screen meanwhile).
   const awaiting = useAdminQuery((token) => shopAdminListOrders(token, "AWAITING_PAYMENT"), []);
   const confirmed = useAdminQuery((token) => shopAdminListOrders(token, "CONFIRMED"), []);
+  const completed = useAdminQuery((token) => shopAdminListOrders(token, "COMPLETED"), []);
+  const lists = { AWAITING_PAYMENT: awaiting, CONFIRMED: confirmed, COMPLETED: completed };
   // Pending confirmation: only orders whose customer tapped "Payment made". An order nobody has
   // said they paid for is not listed (it stays in the database and its link still works).
   const pending = awaiting.data?.filter(claimed);
-  const { loading, error, reload } = tab === "CONFIRMED" ? confirmed : awaiting;
-  const data = tab === "CONFIRMED" ? confirmed.data : pending;
-  // Confirming a payment moves the order across, so refresh both lists.
+  const { loading, error, reload } = lists[tab];
+  const data = tab === "AWAITING_PAYMENT" ? pending : lists[tab].data;
+  // Confirming a payment or completing an order moves it across, so refresh every list.
   const reloadBoth = () => {
     refreshShopToConfirm();
     void awaiting.reload();
     void confirmed.reload();
+    void completed.reload();
   };
   const switchTo = (next: Tab) => {
     if (next === tab) return;
     setTab(next);
     setNotice(null);
-    void (next === "CONFIRMED" ? confirmed : awaiting).reload();
+    void lists[next].reload();
   };
   const counts: Record<Tab, number | undefined> = {
     AWAITING_PAYMENT: pending?.length,
     CONFIRMED: confirmed.data?.length,
+    COMPLETED: completed.data?.length,
   };
   const today = klToday();
   const shown = data?.filter((o) => matches(o, query));
@@ -399,7 +460,9 @@ export function ShopOrdersScreen() {
       lead={
         tab === "CONFIRMED"
           ? "Paid orders from today on, by day, with what to prepare and any balance to collect."
-          : "Customers who tapped Payment made. Check your bank, then tap Payment received or Received half."
+          : tab === "COMPLETED"
+            ? "Orders picked up or delivered, latest day first. A paid order whose day has passed shows here too."
+            : "Customers who tapped Payment made. Check your bank, then tap Payment received or Received half."
       }
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -461,7 +524,11 @@ export function ShopOrdersScreen() {
           <Skeleton className="h-56" />
         </div>
       ) : !data || data.length === 0 ? (
-        tab === "CONFIRMED" ? (
+        tab === "COMPLETED" ? (
+          <EmptyState title="Nothing completed yet">
+            Tap &ldquo;Picked up&rdquo; or &ldquo;Delivered&rdquo; on a confirmed order once it has been handed over.
+          </EmptyState>
+        ) : tab === "CONFIRMED" ? (
           <EmptyState title="Nothing confirmed yet">Orders show here, by day, once you confirm their payment.</EmptyState>
         ) : (
           <EmptyState title="No orders waiting">New orders land here as customers place them.</EmptyState>
@@ -475,8 +542,29 @@ export function ShopOrdersScreen() {
             </Button>
           }
         >
-          Try a name, part of the phone number, or the reference (BR-…). {tab === "CONFIRMED" ? "It may still be under Pending confirmation." : "It may already be under Confirmed."}
+          Try a name, part of the phone number, or the reference (BR-…). {tab === "AWAITING_PAYMENT" ? "It may already be under Confirmed." : tab === "CONFIRMED" ? "It may be under Pending confirmation or Completed." : "It may still be under Confirmed."}
         </EmptyState>
+      ) : tab === "COMPLETED" ? (
+        <div className="grid gap-8">
+          {byDay(shown ?? []).map((day) => {
+            const owed = day.orders.reduce((n, o) => n + (o.status === "DEPOSIT_PAID" ? parseFloat(balanceOf(o)) : 0), 0);
+            return (
+              <section key={day.date} aria-label={formatDateLabel(day.date)} className="grid gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-line pb-2">
+                  <h2 className="m-0 text-xl font-bold text-cream">
+                    {day.date === today ? "Today · " : ""}
+                    {formatDateLabel(day.date)}
+                  </h2>
+                  <span className="text-cream-muted">
+                    {day.orders.length} {day.orders.length === 1 ? "order" : "orders"}
+                    {owed > 0 && <b className="text-ember"> · {formatRm(owed.toFixed(2))} still to collect</b>}
+                  </span>
+                </div>
+                <div className={GRID}>{day.orders.map(card)}</div>
+              </section>
+            );
+          })}
+        </div>
       ) : tab === "CONFIRMED" ? (
         <div className="grid gap-8">
           {byDay(shown ?? []).map((day) => {

@@ -206,6 +206,8 @@ export type ShopAddOnView = {
 export type ShopOrderAdmin = ShopOrderPublic & {
   id: string;
   adminNotes: string | null;
+  /** When the owner marked it completed (picked up or delivered), or null. */
+  completedAt: string | null;
   updatedAt: string;
 };
 

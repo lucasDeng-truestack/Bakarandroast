@@ -56,6 +56,24 @@ export class ShopAdminController {
     return this.shop.markPayment(id, dto);
   }
 
+  /** Picked up or delivered: moves a paid order from Confirmed to Completed. */
+  @Post('orders/:id/complete')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  complete(@Param('id') id: string) {
+    return this.shop.setCompleted(id, true);
+  }
+
+  /** Undo "completed": back under Confirmed (if its day has not passed). */
+  @Post('orders/:id/uncomplete')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  uncomplete(@Param('id') id: string) {
+    return this.shop.setCompleted(id, false);
+  }
+
   @Post('orders/:id/cancel')
   @HttpCode(200)
   @UseGuards(RolesGuard)

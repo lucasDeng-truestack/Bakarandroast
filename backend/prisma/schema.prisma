@@ -814,6 +814,9 @@ model ShopOrder {
   addOns         ShopOrder[] @relation("ShopOrderAddOns")
   adminNotes     String?
   cancelledAt    DateTime?
+  /// Set when the owner marks a paid order as completed (picked up or delivered). Moves it from
+  /// Confirmed to Completed in the admin; cleared if they move it back.
+  completedAt    DateTime?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   items          ShopOrderItem[]

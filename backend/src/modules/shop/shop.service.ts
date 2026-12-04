@@ -838,10 +838,11 @@ export class ShopService {
 
   async listOrders(q: ShopOrderQueryDto): Promise<ShopOrderAdmin[]> {
     if (q.status === 'CONFIRMED') {
-      // What to prepare: paid (deposit or full) and not yet past, in cooking order.
+      // What to prepare: paid (deposit or full), not completed and not yet past, in cooking order.
       const confirmed = await this.prisma.shopOrder.findMany({
         where: {
           status: { in: ['DEPOSIT_PAID', 'PAID'] },
+          completedAt: null,
           fulfilmentDate: { gte: toDateOnly(klToday()) },
         },
         include,
@@ -849,6 +850,19 @@ export class ShopService {
         take: 500,
       });
       return confirmed.map(toShopOrderAdmin);
+    }
+    if (q.status === 'COMPLETED') {
+      // Done: marked completed by the owner, or paid and its day has gone by. Latest day first.
+      const done = await this.prisma.shopOrder.findMany({
+        where: {
+          status: { in: ['DEPOSIT_PAID', 'PAID'] },
+          OR: [{ completedAt: { not: null } }, { fulfilmentDate: { lt: toDateOnly(klToday()) } }],
+        },
+        include,
+        orderBy: [{ fulfilmentDate: 'desc' }, { timeSlot: 'asc' }, { createdAt: 'asc' }],
+        take: 300,
+      });
+      return done.map(toShopOrderAdmin);
     }
     const status = q.status && q.status !== 'ALL' ? q.status : undefined;
     const orders = await this.prisma.shopOrder.findMany({
@@ -900,6 +914,32 @@ export class ShopService {
         ),
       );
     }
+    return this.getAdminOrder(id);
+  }
+
+  /**
+   * Mark a paid order completed (picked up or delivered), or move it back to Confirmed. Its
+   * paid add-ons follow it, since they are handed over together. A balance still owed stays on
+   * the card, so the owner can still see it under Completed.
+   */
+  async setCompleted(id: string, done: boolean): Promise<ShopOrderAdmin> {
+    const order = await this.prisma.shopOrder.findUnique({ where: { id } });
+    if (!order) throw new NotFoundException('Order not found.');
+    if (order.status !== 'DEPOSIT_PAID' && order.status !== 'PAID') {
+      throw new ConflictException({
+        code: 'NOT_CONFIRMED',
+        message: 'Only a confirmed (paid) order can be marked completed.',
+      });
+    }
+    const completedAt = done ? new Date() : null;
+    await this.prisma.shopOrder.updateMany({
+      where: {
+        OR: [{ id }, { parentId: id }],
+        status: { in: ['DEPOSIT_PAID', 'PAID'] },
+        ...(done ? { completedAt: null } : {}),
+      },
+      data: { completedAt },
+    });
     return this.getAdminOrder(id);
   }
 

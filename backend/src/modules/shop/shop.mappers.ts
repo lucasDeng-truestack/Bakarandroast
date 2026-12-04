@@ -95,6 +95,7 @@ export function toShopOrderAdmin(o: ShopOrderRow): ShopOrderAdmin {
     ...toShopOrderPublic(o),
     id: o.id,
     adminNotes: o.adminNotes,
+    completedAt: o.completedAt?.toISOString() ?? null,
     updatedAt: o.updatedAt.toISOString(),
   };
 }
