@@ -10,6 +10,24 @@ import {
 } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
+type Business = { name: string | null; regNo: string | null; address: string | null } | null;
+
+/**
+ * The registered business (SSM) the owner saved in the admin, the same one the Bakar & Roast
+ * footer shows. Cached for five minutes, and never holds the page: a slow or failed API just
+ * leaves the line out.
+ */
+async function getBusiness(): Promise<Business> {
+  try {
+    const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3101";
+    const res = await fetch(`${base}/shop/contact`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return null;
+    return ((await res.json()) as { business?: Business }).business ?? null;
+  } catch {
+    return null;
+  }
+}
+
 type FooterCol = { heading: string; links: { href: string; label: string }[] };
 
 const COLS: FooterCol[] = [
@@ -32,11 +50,12 @@ const COLS: FooterCol[] = [
 
 /**
  * CRAV-style storefront footer: warm-black band, oversized wordmark, quick
- * links, and a credit line. Full-bleed — drop it at the bottom of marketing
+ * links, the registered business (SSM) and a credit line. Full-bleed — drop it at the bottom of marketing
  * pages (no surrounding padding needed).
  */
-export function SiteFooter({ className }: { className?: string }) {
+export async function SiteFooter({ className }: { className?: string }) {
   const year = new Date().getFullYear();
+  const business = await getBusiness();
   return (
     <footer className={cn("w-full bg-bun-black px-4 pb-10 pt-16 text-bun-cream sm:px-6", className)}>
       <div className="mx-auto w-full max-w-[1200px]">
@@ -90,9 +109,22 @@ export function SiteFooter({ className }: { className?: string }) {
         </div>
 
         <div className="mt-12 flex flex-col items-center gap-3 border-t border-bun-cream/10 pt-6 text-center text-xs text-bun-cream/60 sm:flex-row sm:justify-between sm:text-left">
-          <p>
-            © {year} {BRAND_TITLE_LINE} {BRAND_SUBLINE}
-          </p>
+          <div className="grid gap-1">
+            <p>
+              © {year} {BRAND_TITLE_LINE} {BRAND_SUBLINE}
+            </p>
+            {business && (
+              <p className="flex flex-col items-center gap-x-1.5 sm:flex-row">
+                {business.name && <span>{business.name}</span>}
+                {business.name && business.regNo && (
+                  <span aria-hidden className="max-sm:hidden">
+                    ·
+                  </span>
+                )}
+                {business.regNo && <span className="whitespace-nowrap">Reg. No. {business.regNo}</span>}
+              </p>
+            )}
+          </div>
           <p className="inline-flex items-center gap-1.5">
             Crafted by
             <Image src="/logo.png" alt="" width={16} height={16} className="h-4 w-4 object-contain" />

@@ -407,17 +407,19 @@ export function ShopSettingsForm({
 
           <Block title="How it looks in the footer">
             {d.businessName.trim() || d.businessRegNo.trim() ? (
-              <div aria-label="Preview of the footer line" className="grid gap-1 rounded-card-sm border border-cream-faint bg-ink p-4 text-[14px] text-cream-muted">
+              <div
+                aria-label="Preview of the footer line"
+                className="flex flex-col gap-x-6 gap-y-1 rounded-card-sm border border-cream-faint bg-ink px-4 py-3.5 text-[13px] text-cream-muted sm:flex-row sm:justify-between"
+              >
                 <span>
-                  {d.businessName.trim() && <b className="font-semibold text-cream">{d.businessName.trim()}</b>}
-                  {d.businessName.trim() && d.businessRegNo.trim() && " · "}
-                  {d.businessRegNo.trim() && <>Business Registration No. {d.businessRegNo.trim()}</>}
+                  © {new Date().getFullYear()} {d.businessName.trim() || "Bakar & Roast"}
+                  {d.businessRegNo.trim() && <> · Reg. No. {d.businessRegNo.trim()}</>}
                 </span>
-                {d.businessAddress.trim() && <span>{d.businessAddress.trim().split(/\s*\n\s*/).join(", ")}</span>}
+                <span>{d.businessAddress.trim() ? d.businessAddress.trim().split(/\s*\n\s*/).join(", ") : "Petaling Jaya, Kuala Lumpur"}</span>
               </div>
             ) : (
               <p className="m-0 rounded-card-sm border border-dashed border-cream-faint p-5 text-cream-muted">
-                Nothing shows in the footer yet. Add the name and the registration number.
+                The footer shows only the shop name. Add the registered name and the registration number.
               </p>
             )}
             {(d.businessName.trim() === "") !== (d.businessRegNo.trim() === "") && (

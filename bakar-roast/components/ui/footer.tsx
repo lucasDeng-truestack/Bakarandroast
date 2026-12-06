@@ -63,7 +63,8 @@ function SlideOut({ rootRef, children }: { rootRef: RefObject<HTMLElement>; chil
 
 /**
  * Site footer: ink-soft ground, link columns, WhatsApp and tagline, then the logo, centred
- * (it rises into place when it enters view).
+ * (it rises into place when it enters view), then one legal line: the registered business name
+ * and number on the left, where it is on the right.
  * Not rendered on /admin or in the booking flow (/catering/book).
  */
 export function Footer({
@@ -82,6 +83,8 @@ export function Footer({
   // The logo is pinned to the bottom of the screen, so "in view" is judged on the footer box:
   // once it has come up far enough to uncover it.
   const uncovered = useInView(footerRef, { once: true, margin: "0px 0px -80px 0px" });
+  // Malaysia's year, so it never differs between the server and the browser.
+  const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kuala_Lumpur", year: "numeric" }).format(new Date());
   const hide = pathname.startsWith("/admin") || pathname.startsWith("/catering/book");
 
   if (hide) return null;
@@ -89,7 +92,7 @@ export function Footer({
   return (
     <SlideOut rootRef={footerRef}>
       <Container>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 pb-10 md:grid-cols-4">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-12 gap-y-8 pb-10 md:grid-cols-4 md:gap-x-6">
           {footerColumns.map((col) => (
             <div key={col.title}>
               <h2 className="type-eyebrow mb-3 mt-0 text-cream-faint">{col.title}</h2>
@@ -135,21 +138,10 @@ export function Footer({
           <div className="col-span-2 md:col-span-1">
             <h2 className="type-eyebrow mb-3 mt-0 text-cream-faint">{brand.tagline}</h2>
             <p className="m-0 text-cream-muted">
-              Founded by John Zachariah and Grace Sheila. {brand.location}.
+              Founded by John Zachariah and Grace Sheila.
             </p>
           </div>
         </div>
-
-        {business && (
-          <p className="m-0 grid gap-1 border-t border-cream-faint/40 py-5 text-[14px] text-cream-muted">
-            <span>
-              {business.name && <b className="font-semibold text-cream">{business.name}</b>}
-              {business.name && business.regNo && " · "}
-              {business.regNo && <>Business Registration No. {business.regNo}</>}
-            </span>
-            {business.address && <span>{business.address.split(/\s*\n\s*/).join(", ")}</span>}
-          </p>
-        )}
 
         {/* The logo rises into place once the footer has come up far enough to uncover it. */}
         <div className="flex justify-center overflow-hidden pb-[clamp(24px,4vw,56px)]">
@@ -161,6 +153,25 @@ export function Footer({
           >
             <Logo className="h-[clamp(180px,30vw,380px)]" />
           </motion.div>
+        </div>
+
+        {/* The legal line: who the business is, as registered (SSM). Text, never an image. */}
+        <div className="flex flex-col items-center gap-x-6 gap-y-1.5 border-t border-cream-faint/40 py-5 text-center text-[13px] leading-relaxed text-cream-muted md:flex-row md:justify-between md:text-left">
+          {/* Phone: the name and the number each get a line. Wider: one line, a dot between. */}
+          <p className="m-0 flex flex-col items-center gap-x-2 md:flex-row">
+            <span>
+              © {year} {business?.name ?? brand.name}
+            </span>
+            {business?.regNo && (
+              <>
+                <span aria-hidden className="text-cream-faint max-md:hidden">
+                  ·
+                </span>
+                <span className="whitespace-nowrap">Reg. No. {business.regNo}</span>
+              </>
+            )}
+          </p>
+          <p className="m-0 md:text-right">{business?.address ? business.address.split(/\s*\n\s*/).join(", ") : brand.location}</p>
         </div>
       </Container>
     </SlideOut>

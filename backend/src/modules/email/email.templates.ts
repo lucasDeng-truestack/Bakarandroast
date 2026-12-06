@@ -124,6 +124,28 @@ function brandMark(): string {
 /** Which site an email is from. The Bun Theory gets its own name in the header and footer. */
 export type EmailBrand = 'bakar-roast' | 'bun-theory';
 
+/** Where the registered business line goes in an email's footer. Invisible if left as it is. */
+const BUSINESS_MARK = '<!--business-->';
+
+/**
+ * Adds the registered business (SSM) under an email's footer: "NAME · Reg. No. X". The email
+ * service calls it on every email just before sending; with nothing saved the email is unchanged.
+ */
+export function withBusinessLine(
+  c: EmailContent,
+  business: { name: string | null; regNo: string | null } | null,
+): EmailContent {
+  const line = [business?.name, business?.regNo ? `Reg. No. ${business.regNo}` : null]
+    .filter(Boolean)
+    .join(' · ');
+  if (!line) return c;
+  return {
+    ...c,
+    html: c.html.replace(BUSINESS_MARK, `<br>${escapeHtml(line)}`),
+    text: `${c.text}\n${line}`,
+  };
+}
+
 function layout(innerHtml: string, brand: EmailBrand = 'bakar-roast'): string {
   const bun = brand === 'bun-theory';
   return `<!doctype html><html><body style="margin:0;padding:0;background:${C.cream};">
@@ -131,7 +153,7 @@ function layout(innerHtml: string, brand: EmailBrand = 'bakar-roast'): string {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;font-family:Arial,Helvetica,sans-serif;">
 <tr><td style="background:${C.night};padding:20px 24px;font-size:18px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:${C.cream};">${bun ? 'THE BUN THEORY' : brandMark()}</td></tr>
 <tr><td style="background:${C.cream};padding:28px 24px 8px;">${innerHtml}</td></tr>
-<tr><td style="padding:16px 24px 24px;border-top:1px solid ${C.line};font-size:12px;line-height:1.6;color:${C.muted};">${bun ? 'The Bun Theory by Bakar &amp; Roast' : 'Real Smoke, Bold Flavours.'}<br>Petaling Jaya, Kuala Lumpur</td></tr>
+<tr><td style="padding:16px 24px 24px;border-top:1px solid ${C.line};font-size:12px;line-height:1.6;color:${C.muted};">${bun ? 'The Bun Theory by Bakar &amp; Roast' : 'Real Smoke, Bold Flavours.'}<br>Petaling Jaya, Kuala Lumpur${BUSINESS_MARK}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

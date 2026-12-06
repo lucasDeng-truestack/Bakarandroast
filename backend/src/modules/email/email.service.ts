@@ -18,6 +18,7 @@ import {
   shopOrderReceivedEmail,
   shopPaymentConfirmedEmail,
   signInCodeEmail,
+  withBusinessLine,
   type EmailBrand,
   type EmailContent as Content,
   type ShopOrderWithItems,
@@ -127,6 +128,27 @@ export class EmailService {
     }
   }
 
+  /** The registered business (SSM) from Settings, kept for a minute so a run of emails reads it once. */
+  private business: { at: number; value: { name: string | null; regNo: string | null } | null } | null = null;
+
+  /** The email with the registered business line under its footer. A failed lookup never stops an email. */
+  private async signed<T extends { subject: string; html: string; text: string }>(content: T): Promise<T> {
+    try {
+      if (!this.business || Date.now() - this.business.at > 60_000) {
+        const row = await this.prisma.systemSettings.findFirst({
+          orderBy: { id: 'asc' },
+          select: { shopBusinessName: true, shopBusinessRegNo: true },
+        });
+        const name = row?.shopBusinessName?.trim() || null;
+        const regNo = row?.shopBusinessRegNo?.trim() || null;
+        this.business = { at: Date.now(), value: name || regNo ? { name, regNo } : null };
+      }
+      return { ...content, ...withBusinessLine(content, this.business.value) };
+    } catch {
+      return content;
+    }
+  }
+
   private async toShopCustomer(ctx: string, order: ShopOrderWithItems, content: Content): Promise<void> {
     if (!this.resend) {
       this.logger.log(`Email skipped (not configured) ${ctx}`);
@@ -137,7 +159,7 @@ export class EmailService {
       this.logger.log(`Email skipped (no customer email) ${ctx}`);
       return;
     }
-    const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
+    const { error } = await this.resend.emails.send({ from: this.from, to, ...(await this.signed(content)) });
     if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
   }
 
@@ -157,7 +179,7 @@ export class EmailService {
         this.logger.log(`Email skipped (no order alert address saved) ${ctx}`);
         return;
       }
-      const { error } = await this.resend.emails.send({ from: this.from, to, ...content });
+      const { error } = await this.resend.emails.send({ from: this.from, to, ...(await this.signed(content)) });
       if (error) this.logger.error(`Email failed ${ctx}: ${error.name} ${error.message}`);
     } catch (err) {
       this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
@@ -182,7 +204,7 @@ export class EmailService {
         }
         return;
       }
-      const { subject, html, text } = signInCodeEmail(otp, brand);
+      const { subject, html, text } = await this.signed(signInCodeEmail(otp, brand));
       const { error } = await this.resend.emails.send({
         // Same sending address; only the display name follows the site.
         from: brand === 'bun-theory' ? this.from.replace(/^[^<]*</, 'The Bun Theory <') : this.from,
@@ -261,7 +283,7 @@ export class EmailService {
         this.logger.log(`Email skipped (no recipient address) ${ctx}`);
         return;
       }
-      const { subject, html, text } = build(booking, this.siteUrl);
+      const { subject, html, text } = await this.signed(build(booking, this.siteUrl));
       const { error } = await this.resend.emails.send({
         from: this.from,
         to,
