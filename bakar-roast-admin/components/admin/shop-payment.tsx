@@ -467,7 +467,7 @@ export function ShopSettingsForm({
               rows={16}
               maxLength={30000}
               placeholder={"Who we are\nBakar & Roast runs this website…\n\nWhat we collect\n…"}
-              help="Leave a blank line between sections. A short first line becomes that section's heading. Leave it empty to show no privacy page."
+              help={'Leave a blank line between sections. A short first line becomes that section\'s heading. For a Bahasa Malaysia version, add it below under a heading that starts with "Notis Privasi": the page then shows an English and Bahasa Malaysia switch. Leave the box empty to show no privacy page.'}
               value={d.privacy}
               onChange={(e) => set({ privacy: e.target.value })}
             />
