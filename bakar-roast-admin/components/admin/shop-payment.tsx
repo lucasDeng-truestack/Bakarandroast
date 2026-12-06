@@ -30,6 +30,9 @@ type Draft = {
   whatsapp: string;
   pickupAddress: string;
   terms: string;
+  businessName: string;
+  businessRegNo: string;
+  businessAddress: string;
   notifyEmail: string;
 };
 
@@ -49,13 +52,16 @@ const toDraft = (s: ShopContactSettings): Draft => ({
   whatsapp: s.shopWhatsappNumber ? `+${s.shopWhatsappNumber}` : "",
   pickupAddress: s.shopPickupAddress ?? "",
   terms: s.shopTerms ?? "",
+  businessName: s.shopBusinessName ?? "",
+  businessRegNo: s.shopBusinessRegNo ?? "",
+  businessAddress: s.shopBusinessAddress ?? "",
   notifyEmail: s.cateringNotifyEmail ?? "",
 });
 
 const same = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((k) => a[k].trim() === b[k].trim());
 
-export type ShopSettingsSection = "payment" | "contact" | "terms";
+export type ShopSettingsSection = "payment" | "contact" | "terms" | "business";
 
 /** What the Settings tabs show for this brand: edits waiting, and no saved way to pay. */
 export type ShopSettingsStatus = { dirty: boolean; noPay: boolean };
@@ -138,6 +144,9 @@ export function ShopSettingsForm({
           shopWhatsappNumber: d.whatsapp.trim(),
           shopPickupAddress: d.pickupAddress.trim(),
           shopTerms: d.terms.trim(),
+          shopBusinessName: d.businessName.trim(),
+          shopBusinessRegNo: d.businessRegNo.trim(),
+          shopBusinessAddress: d.businessAddress.trim(),
           shopNotifyEmail: d.notifyEmail.trim(),
         }),
       );
@@ -355,6 +364,71 @@ export function ShopSettingsForm({
           </Block>
         </div>
 
+        <div className={cn("grid min-w-0 content-start gap-4", section !== "business" && "hidden")}>
+          <Block title="Registered business">
+            <p className="type-small m-0 text-cream-muted">
+              Copy these from your SSM certificate. They show at the bottom of every page of the website.
+            </p>
+            <Field
+              size="sm"
+              label="Registered business name"
+              optional
+              placeholder="BAKAR & ROAST RESOURCES"
+              autoComplete="off"
+              maxLength={160}
+              help="The full name exactly as on the certificate, not the shop name."
+              value={d.businessName}
+              onChange={(e) => set({ businessName: e.target.value })}
+            />
+            <Field
+              size="sm"
+              label="Business registration number"
+              optional
+              placeholder="202403299702 (003667782-W)"
+              autoComplete="off"
+              maxLength={60}
+              help="As printed on the certificate, old and new number together if it shows both."
+              value={d.businessRegNo}
+              onChange={(e) => set({ businessRegNo: e.target.value })}
+              className="max-w-[420px]"
+            />
+            <TextareaField
+              size="sm"
+              label="Registered address"
+              optional
+              rows={3}
+              maxLength={300}
+              placeholder={"12, Jalan SS 2/3\n47300 Petaling Jaya, Selangor"}
+              help="Leave it empty to keep the address off the website."
+              value={d.businessAddress}
+              onChange={(e) => set({ businessAddress: e.target.value })}
+            />
+          </Block>
+
+          <Block title="How it looks in the footer">
+            {d.businessName.trim() || d.businessRegNo.trim() ? (
+              <div aria-label="Preview of the footer line" className="grid gap-1 rounded-card-sm border border-cream-faint bg-ink p-4 text-[14px] text-cream-muted">
+                <span>
+                  {d.businessName.trim() && <b className="font-semibold text-cream">{d.businessName.trim()}</b>}
+                  {d.businessName.trim() && d.businessRegNo.trim() && " · "}
+                  {d.businessRegNo.trim() && <>Business Registration No. {d.businessRegNo.trim()}</>}
+                </span>
+                {d.businessAddress.trim() && <span>{d.businessAddress.trim().split(/\s*\n\s*/).join(", ")}</span>}
+              </div>
+            ) : (
+              <p className="m-0 rounded-card-sm border border-dashed border-cream-faint p-5 text-cream-muted">
+                Nothing shows in the footer yet. Add the name and the registration number.
+              </p>
+            )}
+            {(d.businessName.trim() === "") !== (d.businessRegNo.trim() === "") && (
+              <p className="type-small m-0 flex items-center gap-2 text-cream">
+                <ErrorMark />
+                Add both the name and the number. One without the other is not enough.
+              </p>
+            )}
+          </Block>
+        </div>
+
         <SettingsRail
           title="On the order page"
           rows={[
@@ -364,6 +438,8 @@ export function ShopSettingsForm({
             railRow("QR", base.qrUrl.trim() ? "Uploaded" : "", "None"),
             railRow("WhatsApp", showPhone(base.whatsapp), "Built-in number"),
             railRow("Pickup address", base.pickupAddress, "Area only"),
+            railRow("Business name", base.businessName, "Not shown"),
+            railRow("SSM number", base.businessRegNo, "Not shown"),
             railRow("Terms", base.terms.trim() ? "Shown at checkout" : "", "None"),
             railRow("Order emails", base.notifyEmail, "Not sent"),
           ]}
@@ -399,7 +475,7 @@ export function ShopSettingsForm({
           Discard changes
         </Button>
         <span className="type-small text-cream-muted">
-          {dirty ? "You have changes that are not saved. They cover Payment, Contact and Terms." : "Nothing changes on the site until you save."}
+          {dirty ? "You have changes that are not saved. They cover every Bakar & Roast section." : "Nothing changes on the site until you save."}
         </span>
       </div>
     </>

@@ -599,10 +599,21 @@ export class ShopService {
   async contact(): Promise<ShopContact> {
     const row = await this.prisma.systemSettings.findFirst({
       orderBy: { id: 'asc' },
-      select: { shopWhatsappNumber: true },
+      select: {
+        shopWhatsappNumber: true,
+        shopBusinessName: true,
+        shopBusinessRegNo: true,
+        shopBusinessAddress: true,
+      },
     });
     const whatsappNumber = row?.shopWhatsappNumber || SHOP_WHATSAPP_DEFAULT;
-    return { whatsappNumber, whatsappDisplay: displayPhone(whatsappNumber) };
+    const name = row?.shopBusinessName?.trim() || null;
+    const regNo = row?.shopBusinessRegNo?.trim() || null;
+    return {
+      whatsappNumber,
+      whatsappDisplay: displayPhone(whatsappNumber),
+      business: name || regNo ? { name, regNo, address: row?.shopBusinessAddress?.trim() || null } : null,
+    };
   }
 
   /**

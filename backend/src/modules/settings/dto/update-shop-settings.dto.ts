@@ -102,6 +102,24 @@ export class UpdateShopSettingsDto {
   @MaxLength(300)
   shopPickupAddress?: string;
 
+  /** Registered business name, exactly as on the SSM certificate. Empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  shopBusinessName?: string;
+
+  /** SSM registration number as printed, e.g. "202403299702 (003667782-W)". Empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  shopBusinessRegNo?: string;
+
+  /** Registered business address (optional in the footer). Empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  shopBusinessAddress?: string;
+
   /** Terms and conditions for /order, plain text. Empty string clears them. */
   @IsOptional()
   @IsString()

@@ -10,6 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/hooks";
 import { Container } from "@/components/ui/band";
 import { Logo } from "@/components/ui/logo";
 import { Instagram } from "lucide-react";
+import type { ShopContact } from "@/lib/shop-api";
 
 /** WhatsApp's glyph (lucide has none). Fills with the text colour. */
 function WhatsAppIcon() {
@@ -65,7 +66,14 @@ function SlideOut({ rootRef, children }: { rootRef: RefObject<HTMLElement>; chil
  * (it rises into place when it enters view).
  * Not rendered on /admin or in the booking flow (/catering/book).
  */
-export function Footer({ whatsappDisplay }: { whatsappDisplay: string }) {
+export function Footer({
+  whatsappDisplay,
+  business,
+}: {
+  whatsappDisplay: string;
+  /** The registered business (SSM), set in the admin. As text, never an image. */
+  business: ShopContact["business"];
+}) {
   // Non-breaking, so the number never splits across lines in a narrow column.
   const number = whatsappDisplay.replace(/-/g, "\u2011").replace(/ /g, "\u00a0");
   const pathname = usePathname() ?? "/";
@@ -131,6 +139,17 @@ export function Footer({ whatsappDisplay }: { whatsappDisplay: string }) {
             </p>
           </div>
         </div>
+
+        {business && (
+          <p className="m-0 grid gap-1 border-t border-cream-faint/40 py-5 text-[14px] text-cream-muted">
+            <span>
+              {business.name && <b className="font-semibold text-cream">{business.name}</b>}
+              {business.name && business.regNo && " · "}
+              {business.regNo && <>Business Registration No. {business.regNo}</>}
+            </span>
+            {business.address && <span>{business.address.split(/\s*\n\s*/).join(", ")}</span>}
+          </p>
+        )}
 
         {/* The logo rises into place once the footer has come up far enough to uncover it. */}
         <div className="flex justify-center overflow-hidden pb-[clamp(24px,4vw,56px)]">

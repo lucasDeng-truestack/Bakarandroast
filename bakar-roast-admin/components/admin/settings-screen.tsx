@@ -27,6 +27,7 @@ const BRANDS: Record<
       { id: "payment", label: "Payment" },
       { id: "contact", label: "Contact" },
       { id: "terms", label: "Terms" },
+      { id: "business", label: "Business details" },
     ],
     elsewhere: [
       { label: "Schedule", href: "/admin/shop-schedule" },
@@ -162,7 +163,7 @@ export function SettingsScreen() {
             ) : (
               <ShopSettingsForm
                 initial={shop.data}
-                section={section === "contact" || section === "terms" ? section : "payment"}
+                section={section === "contact" || section === "terms" || section === "business" ? section : "payment"}
                 onSection={(s: ShopSettingsSection) => router.replace(hrefFor("bakar-roast", s), { scroll: false })}
                 onStatus={setShopStatus}
               />

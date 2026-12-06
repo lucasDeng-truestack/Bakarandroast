@@ -312,6 +312,10 @@ export interface ShopSettingsInput {
   shopPickupAddress?: string;
   /** Terms and conditions shown before payment. Empty string clears them. */
   shopTerms?: string;
+  /** The registered business (SSM), shown in the site footer. Empty string clears a field. */
+  shopBusinessName?: string;
+  shopBusinessRegNo?: string;
+  shopBusinessAddress?: string;
   shopNotifyEmail?: string;
 }
 
@@ -326,6 +330,10 @@ export interface ShopContactSettings {
   shopPickupAddress: string | null;
   /** Terms and conditions customers agree to before payment, or null for none. */
   shopTerms: string | null;
+  /** The registered business (SSM), shown in the site footer. */
+  shopBusinessName: string | null;
+  shopBusinessRegNo: string | null;
+  shopBusinessAddress: string | null;
   /** Inbox for new-order and "payment made" emails (shared with the old catering alerts). */
   cateringNotifyEmail: string | null;
 }

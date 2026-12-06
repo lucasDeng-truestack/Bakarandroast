@@ -597,6 +597,12 @@ model SystemSettings {
   /// Terms and conditions for /order, as the owner typed them (plain text, blank lines between
   /// paragraphs). Shown on the menu, at checkout and on /terms. Null = no terms shown.
   shopTerms                   String?
+  /// The registered business, as on the SSM certificate, shown in the site footer: the full
+  /// registered name, the registration number and (optional) the registered address. The footer
+  /// line shows once the name or the number is set.
+  shopBusinessName            String?
+  shopBusinessRegNo           String?
+  shopBusinessAddress         String?
   updatedAt                   DateTime @updatedAt
 }
 

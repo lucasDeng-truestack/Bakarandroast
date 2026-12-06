@@ -64,6 +64,8 @@ export type ShopContact = {
   whatsappNumber: string;
   /** For reading: "+60 11-7512 6433". */
   whatsappDisplay: string;
+  /** The registered business (SSM) for the footer, or null when neither name nor number is set. */
+  business: { name: string | null; regNo: string | null; address: string | null } | null;
 };
 
 /**

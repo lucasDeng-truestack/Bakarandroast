@@ -191,6 +191,8 @@ export interface ShopContact {
   whatsappNumber: string;
   /** For reading: "+60 11-7512 6433". */
   whatsappDisplay: string;
+  /** The registered business (SSM) for the footer, or null when the owner has not set it. */
+  business: { name: string | null; regNo: string | null; address: string | null } | null;
 }
 
 /** Cached for a minute: it is on every page, and a number change can wait that long. */
