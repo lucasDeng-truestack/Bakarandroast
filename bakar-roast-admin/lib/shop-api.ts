@@ -316,6 +316,8 @@ export interface ShopSettingsInput {
   shopBusinessName?: string;
   shopBusinessRegNo?: string;
   shopBusinessAddress?: string;
+  /** Privacy notice for the website's /privacy page. Empty string clears it. */
+  shopPrivacyNotice?: string;
   shopNotifyEmail?: string;
 }
 
@@ -334,6 +336,8 @@ export interface ShopContactSettings {
   shopBusinessName: string | null;
   shopBusinessRegNo: string | null;
   shopBusinessAddress: string | null;
+  /** Privacy notice shown at /privacy, or null for none. */
+  shopPrivacyNotice: string | null;
   /** Inbox for new-order and "payment made" emails (shared with the old catering alerts). */
   cateringNotifyEmail: string | null;
 }

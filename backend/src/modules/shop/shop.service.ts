@@ -50,6 +50,7 @@ import {
   ShopAvailabilityPublic,
   ShopConfigPublic,
   ShopContact,
+  ShopPrivacyNotice,
   ShopMe,
   ShopOrderAdmin,
   ShopOrderCreated,
@@ -604,6 +605,7 @@ export class ShopService {
         shopBusinessName: true,
         shopBusinessRegNo: true,
         shopBusinessAddress: true,
+        shopPrivacyNotice: true,
       },
     });
     const whatsappNumber = row?.shopWhatsappNumber || SHOP_WHATSAPP_DEFAULT;
@@ -613,6 +615,21 @@ export class ShopService {
       whatsappNumber,
       whatsappDisplay: displayPhone(whatsappNumber),
       business: name || regNo ? { name, regNo, address: row?.shopBusinessAddress?.trim() || null } : null,
+      hasPrivacyNotice: !!row?.shopPrivacyNotice?.trim(),
+    };
+  }
+
+  /** The privacy notice page: the owner's text and who the business is. */
+  async privacyNotice(): Promise<ShopPrivacyNotice> {
+    const row = await this.prisma.systemSettings.findFirst({
+      orderBy: { id: 'asc' },
+      select: { shopPrivacyNotice: true, shopPrivacyUpdatedAt: true },
+    });
+    const text = row?.shopPrivacyNotice?.trim() || null;
+    return {
+      text,
+      updatedAt: text ? (row?.shopPrivacyUpdatedAt?.toISOString() ?? null) : null,
+      business: (await this.contact()).business,
     };
   }
 

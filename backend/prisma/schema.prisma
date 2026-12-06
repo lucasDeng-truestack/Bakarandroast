@@ -603,6 +603,11 @@ model SystemSettings {
   shopBusinessName            String?
   shopBusinessRegNo           String?
   shopBusinessAddress         String?
+  /// The privacy notice (PDPA) as the owner typed it: plain text, blank lines between sections.
+  /// Shown at /privacy on the Bakar & Roast site and linked from both footers. Null = no page link.
+  shopPrivacyNotice           String?
+  /// When the privacy notice was last changed, for its "Last updated" line.
+  shopPrivacyUpdatedAt        DateTime?
   updatedAt                   DateTime @updatedAt
 }
 

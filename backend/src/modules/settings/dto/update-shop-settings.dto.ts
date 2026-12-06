@@ -120,6 +120,12 @@ export class UpdateShopSettingsDto {
   @MaxLength(300)
   shopBusinessAddress?: string;
 
+  /** Privacy notice for /privacy, plain text. Empty string clears it (and the footer links). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30000)
+  shopPrivacyNotice?: string;
+
   /** Terms and conditions for /order, plain text. Empty string clears them. */
   @IsOptional()
   @IsString()

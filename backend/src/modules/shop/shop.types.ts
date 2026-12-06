@@ -66,6 +66,16 @@ export type ShopContact = {
   whatsappDisplay: string;
   /** The registered business (SSM) for the footer, or null when neither name nor number is set. */
   business: { name: string | null; regNo: string | null; address: string | null } | null;
+  /** Whether the owner has saved a privacy notice, so the footers know to link to /privacy. */
+  hasPrivacyNotice: boolean;
+};
+
+/** The privacy notice page: the owner's text, or null when none is saved. */
+export type ShopPrivacyNotice = {
+  text: string | null;
+  /** ISO time of the last change, or null. */
+  updatedAt: string | null;
+  business: ShopContact['business'];
 };
 
 /**

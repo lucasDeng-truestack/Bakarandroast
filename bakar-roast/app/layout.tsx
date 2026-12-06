@@ -55,7 +55,7 @@ export default async function RootLayout({
           <GrainOverlay />
           <Header />
           <main>{children}</main>
-          <Footer whatsappDisplay={contact?.whatsappDisplay ?? brand.whatsappDisplay} business={contact?.business ?? null} />
+          <Footer whatsappDisplay={contact?.whatsappDisplay ?? brand.whatsappDisplay} business={contact?.business ?? null} privacy={contact?.hasPrivacyNotice ?? false} />
           <Cursor />
         </SmoothScroll>
       </body>

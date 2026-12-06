@@ -11,6 +11,8 @@ import { imageSrc } from "@/lib/catering-api";
 import { localUploadPath } from "@/lib/bun-theory";
 import { isSessionGone } from "@/lib/admin-session";
 import { cn } from "@/lib/utils";
+import { privacyDraft } from "@/lib/privacy-draft";
+import { SITE_URL } from "@/components/admin/nav";
 import { Banner, ErrorMark } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, TextareaField } from "@/components/ui/field";
@@ -33,6 +35,7 @@ type Draft = {
   businessName: string;
   businessRegNo: string;
   businessAddress: string;
+  privacy: string;
   notifyEmail: string;
 };
 
@@ -55,13 +58,30 @@ const toDraft = (s: ShopContactSettings): Draft => ({
   businessName: s.shopBusinessName ?? "",
   businessRegNo: s.shopBusinessRegNo ?? "",
   businessAddress: s.shopBusinessAddress ?? "",
+  privacy: s.shopPrivacyNotice ?? "",
   notifyEmail: s.cateringNotifyEmail ?? "",
 });
 
 const same = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((k) => a[k].trim() === b[k].trim());
 
-export type ShopSettingsSection = "payment" | "contact" | "terms" | "business";
+/**
+ * A notice as sections: blocks split by blank lines; a block of more than one line whose first
+ * line is short and has no full stop reads as a heading. The website's /privacy page does the same.
+ */
+export function noticeSections(text: string): { heading: string | null; lines: string[] }[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((block) => block.split("\n").map((l) => l.trim()).filter(Boolean))
+    .filter((lines) => lines.length > 0)
+    .map((lines) =>
+      lines.length > 1 && lines[0].length <= 60 && !/[.:;,]$/.test(lines[0])
+        ? { heading: lines[0], lines: lines.slice(1) }
+        : { heading: null, lines },
+    );
+}
+
+export type ShopSettingsSection = "payment" | "contact" | "terms" | "business" | "privacy";
 
 /** What the Settings tabs show for this brand: edits waiting, and no saved way to pay. */
 export type ShopSettingsStatus = { dirty: boolean; noPay: boolean };
@@ -147,6 +167,7 @@ export function ShopSettingsForm({
           shopBusinessName: d.businessName.trim(),
           shopBusinessRegNo: d.businessRegNo.trim(),
           shopBusinessAddress: d.businessAddress.trim(),
+          shopPrivacyNotice: d.privacy.trim(),
           shopNotifyEmail: d.notifyEmail.trim(),
         }),
       );
@@ -167,6 +188,8 @@ export function ShopSettingsForm({
     .split(/\n\s*\n/)
     .map((para) => para.trim())
     .filter(Boolean);
+  const privacySections = noticeSections(d.privacy);
+  const draftGaps = (d.privacy.match(/\[[^\]\n]+\]/g) ?? []).length;
   const nothingToPayWith = !d.accountNumber.trim() && !d.qrUrl.trim();
 
   return (
@@ -431,6 +454,78 @@ export function ShopSettingsForm({
           </Block>
         </div>
 
+        <div className={cn("grid min-w-0 content-start gap-4", section !== "privacy" && "hidden")}>
+          <Block title="Privacy notice">
+            <p className="type-small m-0 text-cream-muted">
+              Tells customers what details you collect and why. It shows on its own page of the website, linked at the
+              bottom of every page.
+            </p>
+            <TextareaField
+              size="sm"
+              label="Your privacy notice"
+              optional
+              rows={16}
+              maxLength={30000}
+              placeholder={"Who we are\nBakar & Roast runs this website…\n\nWhat we collect\n…"}
+              help="Leave a blank line between sections. A short first line becomes that section's heading. Leave it empty to show no privacy page."
+              value={d.privacy}
+              onChange={(e) => set({ privacy: e.target.value })}
+            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {!d.privacy.trim() && (
+                <Button size="sm" variant="cream" onClick={() => set({ privacy: privacyDraft(d.businessName) })}>
+                  Start from a draft
+                </Button>
+              )}
+              <span className="type-small text-cream-faint">{d.privacy.length.toLocaleString()} of 30,000 characters</span>
+            </div>
+            {draftGaps > 0 && (
+              <p className="type-small m-0 flex items-center gap-2 text-cream">
+                <ErrorMark />
+                {draftGaps === 1 ? "1 part" : `${draftGaps} parts`} in [square brackets] still to fill in before you save.
+              </p>
+            )}
+          </Block>
+
+          <Block title="How customers see it">
+            {privacySections.length > 0 ? (
+              <>
+                <p className="type-small m-0 text-cream-muted">
+                  {base.privacy.trim() ? (
+                    <>
+                      The saved notice is live at{" "}
+                      <a href={`${SITE_URL}/privacy`} target="_blank" rel="noreferrer" className="font-semibold text-cream underline underline-offset-4">
+                        the privacy page
+                      </a>
+                      .
+                    </>
+                  ) : (
+                    "The page appears on the website once you save."
+                  )}
+                </p>
+                <div aria-label="Preview of the privacy page" className="grid max-h-[460px] max-w-[640px] gap-5 overflow-y-auto rounded-card-md border border-cream-faint bg-ink p-5">
+                  <b className="text-2xl font-bold text-cream">Privacy notice</b>
+                  {privacySections.map((sec, i) => (
+                    <section key={i} className="grid gap-1.5">
+                      {sec.heading && <h3 className="m-0 text-lg font-semibold text-cream">{sec.heading}</h3>}
+                      {sec.lines.map((line, j) => (
+                        <p key={j} className="m-0 text-cream-muted [overflow-wrap:anywhere]">
+                          {line}
+                        </p>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="m-0 rounded-card-sm border border-dashed border-cream-faint p-5 text-cream-muted">
+                No privacy notice yet. Tap &ldquo;Start from a draft&rdquo;, read it through, change what does not fit, then
+                save.
+              </p>
+            )}
+          </Block>
+        </div>
+
         <SettingsRail
           title="On the order page"
           rows={[
@@ -442,6 +537,7 @@ export function ShopSettingsForm({
             railRow("Pickup address", base.pickupAddress, "Area only"),
             railRow("Business name", base.businessName, "Not shown"),
             railRow("SSM number", base.businessRegNo, "Not shown"),
+            railRow("Privacy notice", base.privacy.trim() ? "On the website" : "", "None"),
             railRow("Terms", base.terms.trim() ? "Shown at checkout" : "", "None"),
             railRow("Order emails", base.notifyEmail, "Not sent"),
           ]}

@@ -193,7 +193,19 @@ export interface ShopContact {
   whatsappDisplay: string;
   /** The registered business (SSM) for the footer, or null when the owner has not set it. */
   business: { name: string | null; regNo: string | null; address: string | null } | null;
+  /** Whether a privacy notice is saved, so the footer links to /privacy. */
+  hasPrivacyNotice: boolean;
 }
+
+/** The privacy notice page: the owner's text (null = none saved) and who the business is. */
+export interface ShopPrivacyNotice {
+  text: string | null;
+  updatedAt: string | null;
+  business: ShopContact["business"];
+}
+
+export const getShopPrivacy = () =>
+  api<ShopPrivacyNotice>("/shop/privacy", { next: { revalidate: 60 }, signal: AbortSignal.timeout(5000) });
 
 /** Cached for a minute: it is on every page, and a number change can wait that long. */
 export const getShopContact = () =>

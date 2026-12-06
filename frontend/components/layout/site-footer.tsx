@@ -11,20 +11,22 @@ import {
 import { cn } from "@/lib/utils";
 
 type Business = { name: string | null; regNo: string | null; address: string | null } | null;
+type Legal = { business: Business; hasPrivacyNotice: boolean };
 
 /**
  * The registered business (SSM) the owner saved in the admin, the same one the Bakar & Roast
  * footer shows. Cached for five minutes, and never holds the page: a slow or failed API just
  * leaves the line out.
  */
-async function getBusiness(): Promise<Business> {
+async function getLegal(): Promise<Legal> {
   try {
     const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3101";
     const res = await fetch(`${base}/shop/contact`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return null;
-    return ((await res.json()) as { business?: Business }).business ?? null;
+    if (!res.ok) return { business: null, hasPrivacyNotice: false };
+    const body = (await res.json()) as Partial<Legal>;
+    return { business: body.business ?? null, hasPrivacyNotice: !!body.hasPrivacyNotice };
   } catch {
-    return null;
+    return { business: null, hasPrivacyNotice: false };
   }
 }
 
@@ -55,7 +57,7 @@ const COLS: FooterCol[] = [
  */
 export async function SiteFooter({ className }: { className?: string }) {
   const year = new Date().getFullYear();
-  const business = await getBusiness();
+  const { business, hasPrivacyNotice } = await getLegal();
   return (
     <footer className={cn("w-full bg-bun-black px-4 pb-10 pt-16 text-bun-cream sm:px-6", className)}>
       <div className="mx-auto w-full max-w-[1200px]">
@@ -125,6 +127,14 @@ export async function SiteFooter({ className }: { className?: string }) {
               </p>
             )}
           </div>
+          {hasPrivacyNotice && (
+            <a
+              href={`${BRAND_SITE_URL}/privacy`}
+              className="font-semibold text-bun-cream/80 underline underline-offset-2 hover:text-bun-yellow"
+            >
+              Privacy notice
+            </a>
+          )}
           <p className="inline-flex items-center gap-1.5">
             Crafted by
             <Image src="/logo.png" alt="" width={16} height={16} className="h-4 w-4 object-contain" />

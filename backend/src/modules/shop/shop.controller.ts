@@ -41,6 +41,12 @@ export class ShopController {
     return this.shop.contact();
   }
 
+  /** The owner's privacy notice, for the /privacy page. */
+  @Get('privacy')
+  privacy() {
+    return this.shop.privacyNotice();
+  }
+
   /** Live open dates and the slots on each. Not cached: it must reflect owner changes at once. */
   @Get('availability')
   availability() {

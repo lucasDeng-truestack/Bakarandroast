@@ -271,6 +271,7 @@ export class SettingsService {
     shopBusinessName?: string;
     shopBusinessRegNo?: string;
     shopBusinessAddress?: string;
+    shopPrivacyNotice?: string;
     shopNotifyEmail?: string;
   }) {
     const data: Prisma.SystemSettingsUpdateInput &
@@ -288,6 +289,9 @@ export class SettingsService {
     if (dto.shopBusinessName != null) data.shopBusinessName = text(dto.shopBusinessName);
     if (dto.shopBusinessRegNo != null) data.shopBusinessRegNo = text(dto.shopBusinessRegNo);
     if (dto.shopBusinessAddress != null) data.shopBusinessAddress = text(dto.shopBusinessAddress);
+    if (dto.shopPrivacyNotice != null) {
+      data.shopPrivacyNotice = text(dto.shopPrivacyNotice.replace(/\r\n/g, '\n'));
+    }
     if (dto.shopTerms != null) data.shopTerms = text(dto.shopTerms.replace(/\r\n/g, '\n'));
     // Shared with the (retired) catering alerts: one inbox for owner emails.
     if (dto.shopNotifyEmail != null) data.cateringNotifyEmail = text(dto.shopNotifyEmail)?.toLowerCase() ?? null;
@@ -307,6 +311,11 @@ export class SettingsService {
     const settings = await this.prisma.systemSettings.findFirst({
       orderBy: { id: 'asc' },
     });
+    // "Last updated" on the privacy page moves only when the wording really changed (the admin
+    // form sends every field on each save).
+    if (data.shopPrivacyNotice !== undefined && data.shopPrivacyNotice !== (settings?.shopPrivacyNotice ?? null)) {
+      data.shopPrivacyUpdatedAt = new Date();
+    }
     // Merge with the stored row (schema defaults when none) so a partial update stays coherent.
     const notice = dto.shopMinNoticeDays ?? settings?.shopMinNoticeDays ?? 2;
     const windowDays = dto.shopWindowDays ?? settings?.shopWindowDays ?? 60;

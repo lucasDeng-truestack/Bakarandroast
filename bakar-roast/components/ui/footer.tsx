@@ -70,10 +70,13 @@ function SlideOut({ rootRef, children }: { rootRef: RefObject<HTMLElement>; chil
 export function Footer({
   whatsappDisplay,
   business,
+  privacy,
 }: {
   whatsappDisplay: string;
   /** The registered business (SSM), set in the admin. As text, never an image. */
   business: ShopContact["business"];
+  /** Whether the owner has saved a privacy notice: then the legal line links to /privacy. */
+  privacy: boolean;
 }) {
   // Non-breaking, so the number never splits across lines in a narrow column.
   const number = whatsappDisplay.replace(/-/g, "\u2011").replace(/ /g, "\u00a0");
@@ -171,7 +174,19 @@ export function Footer({
               </>
             )}
           </p>
-          <p className="m-0 md:text-right">{business?.address ? business.address.split(/\s*\n\s*/).join(", ") : brand.location}</p>
+          <p className="m-0 flex flex-col items-center gap-x-2 md:flex-row md:text-right">
+            <span>{business?.address ? business.address.split(/\s*\n\s*/).join(", ") : brand.location}</span>
+            {privacy && (
+              <>
+                <span aria-hidden className="text-cream-faint max-md:hidden">
+                  ·
+                </span>
+                <Link href="/privacy" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-cream underline underline-offset-4 hover:text-ember md:min-h-0">
+                  Privacy notice
+                </Link>
+              </>
+            )}
+          </p>
         </div>
       </Container>
     </SlideOut>
