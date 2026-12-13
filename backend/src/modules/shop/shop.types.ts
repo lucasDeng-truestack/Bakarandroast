@@ -142,6 +142,9 @@ export type ShopOrderItemView = {
   packageName: string;
   /** Who cooks it. Null on orders placed before caterers existed. */
   caterer: string | null;
+  /** "What's included" lines and description, as they were when ordered. Empty on older orders of a deleted package. */
+  includes: string[];
+  description: string;
   unitPrice: string;
   quantity: number;
 };

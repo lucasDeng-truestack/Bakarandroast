@@ -851,10 +851,51 @@ model ShopOrderItem {
   packageName String
   /// Who cooks it, copied from the package (e.g. "Cakes by Quinnery"). Null on older orders.
   caterer     String?
+  /// "What's included" lines and the description, copied from the package so the kitchen sees
+  /// what to prepare even after the package is edited or deleted. Empty on add-ons without them.
+  includes    String[]  @default([])
+  description String    @default("")
   unitPrice   Decimal   @db.Decimal(10, 2)
   quantity    Int
 
   @@index([orderId])
+}
+
+/// One thing the Bakar & Roast kitchen keeps in stock (whole chickens, charcoal, boxes), counted
+/// by hand at /admin/shop-inventory. Standalone: orders and the menu never change it.
+model ShopInventoryItem {
+  id         String                  @id @default(cuid())
+  name       String
+  /// What one of it is called: "pcs", "kg", "box". Empty = a bare number.
+  unit       String                  @default("")
+  quantity   Decimal                 @default(0) @db.Decimal(10, 2)
+  /// At or below this the item is flagged as running low. Null = never flagged.
+  lowStockAt Decimal?                @db.Decimal(10, 2)
+  note       String                  @default("")
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
+  movements  ShopInventoryMovement[]
+
+  @@index([name])
+}
+
+/// One change to a stock count: stock in, stock out, or a recount.
+model ShopInventoryMovement {
+  id        String            @id @default(cuid())
+  itemId    String
+  item      ShopInventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// IN (received), OUT (used, wasted) or COUNT (set to a counted number).
+  kind      String
+  /// Signed change to the count.
+  delta     Decimal           @db.Decimal(10, 2)
+  /// The count right after this change.
+  balance   Decimal           @db.Decimal(10, 2)
+  note      String            @default("")
+  /// Who made it (display name or email at the time). Null if unknown.
+  byName    String?
+  createdAt DateTime          @default(now())
+
+  @@index([itemId, createdAt])
 }
 
 /// A package sold on the Bakar & Roast /order menu, edited by the owner in the admin

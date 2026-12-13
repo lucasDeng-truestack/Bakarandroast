@@ -52,19 +52,48 @@ export function withAddOnsAfter(orders: ShopOrderAdmin[]): ShopOrderAdmin[] {
 }
 
 /**
- * Confirmed orders by cooking day, each with a count of every item to prepare that day. Add-ons
- * are orders of their own on the same day, so their items count too.
+ * What one of an item is made of, for the kitchen: its "what's included" lines, then the lines of
+ * its description (the same line is shown once). Empty when the order kept neither.
+ */
+function contentsOf(i: { includes?: string[]; description?: string }): string[] {
+  const clean = (lines: string[]) => lines.map((l) => l.trim()).filter(Boolean);
+  const included = clean(i.includes ?? []);
+  const seen = new Set(included.map((l) => l.toLowerCase()));
+  return [...included, ...clean((i.description ?? "").split("\n")).filter((l) => !seen.has(l.toLowerCase()))];
+}
+
+export type PrepLine = { name: string; caterer: string | null; qty: number; contents: string[] };
+
+/** The contents under a "To prepare" line. Each line is for one of the item, as the menu lists it. */
+export function PrepContents({ item }: { item: PrepLine }) {
+  if (!item.contents.length) return null;
+  return (
+    <ul className="m-0 mt-1 grid list-none gap-0.5 p-0 text-[14px] font-normal text-cream-muted" aria-label={`In each ${item.name}`}>
+      {item.contents.map((line, n) => (
+        <li key={n} className="[overflow-wrap:anywhere]">
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Confirmed orders by cooking day, each with a count of every item to prepare that day and what
+ * goes into one of it. Add-ons are orders of their own on the same day, so their items count too.
  */
 export function byDay(orders: ShopOrderAdmin[]) {
   const days = new Map<string, ShopOrderAdmin[]>();
   for (const o of withAddOnsAfter(orders)) days.set(o.fulfilmentDate, [...(days.get(o.fulfilmentDate) ?? []), o]);
   return [...days].map(([date, list]) => {
-    const prep = new Map<string, { name: string; caterer: string | null; qty: number }>();
+    const prep = new Map<string, PrepLine>();
     for (const o of list)
       for (const i of o.items) {
         const key = `${i.caterer ?? ""}|${i.packageName}`;
-        const cur = prep.get(key) ?? { name: i.packageName, caterer: i.caterer, qty: 0 };
+        const cur = prep.get(key) ?? { name: i.packageName, caterer: i.caterer, qty: 0, contents: [] };
         cur.qty += i.quantity;
+        // Orders copy the contents when placed; after a menu edit, the earliest order's copy shows.
+        if (!cur.contents.length) cur.contents = contentsOf(i);
         prep.set(key, cur);
       }
     return { date, orders: list, prep: [...prep.values()] };
@@ -583,13 +612,14 @@ export function ShopOrdersScreen() {
                 </div>
                 <div className="grid gap-2 rounded-card-sm border border-cream-faint p-4">
                   <span className="type-eyebrow text-cream-faint">To prepare</span>
-                  <ul className="m-0 grid list-none gap-1 p-0 sm:grid-cols-2">
+                  <ul className="m-0 grid list-none items-start gap-x-6 gap-y-3 p-0 sm:grid-cols-2">
                     {day.prep.map((it) => (
                       <li key={`${it.caterer}|${it.name}`} className="flex gap-2 text-cream">
                         <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
-                        <span>
-                          {it.name}
+                        <span className="min-w-0">
+                          <span className={it.contents.length ? "font-semibold" : undefined}>{it.name}</span>
                           {it.caterer && !isOurs(it.caterer, house) && <span className="text-cream-faint"> · {it.caterer}</span>}
+                          <PrepContents item={it} />
                         </span>
                       </li>
                     ))}

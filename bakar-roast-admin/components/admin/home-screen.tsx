@@ -15,7 +15,7 @@ import { SITE_URL } from "@/components/admin/nav";
 import { Tile } from "@/components/admin/tile";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { KITCHEN_LIST, newItemHref, useHouseKitchen } from "@/components/admin/shop-packages";
-import { byDay, klToday } from "@/components/admin/shop-orders";
+import { byDay, klToday, PrepContents } from "@/components/admin/shop-orders";
 
 /** The list endpoint returns the newest orders up to this many; past it the numbers say so. */
 const LIST_CAP = 200;
@@ -258,15 +258,16 @@ export function HomeScreen() {
                       {next.orders.length} {next.orders.length === 1 ? "order" : "orders"}
                     </span>
                   </p>
-                  <ul className="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
+                  <ul className="m-0 grid list-none items-start gap-x-6 gap-y-3 p-0 sm:grid-cols-2">
                     {next.prep.map((it) => (
                       <li key={`${it.caterer}|${it.name}`} className="flex gap-2">
                         <b className="min-w-[2.5ch] tabular-nums">{it.qty}×</b>
-                        <span>
-                          {it.name}
+                        <span className="min-w-0">
+                          <span className={it.contents.length ? "font-semibold" : undefined}>{it.name}</span>
                           {it.caterer && it.caterer !== house && it.caterer !== SHOP_CATERER_DEFAULT && (
                             <span className="text-cream-faint"> · {it.caterer}</span>
                           )}
+                          <PrepContents item={it} />
                         </span>
                       </li>
                     ))}

@@ -63,6 +63,8 @@ export function toShopOrderPublic(o: ShopOrderRow): ShopOrderPublic {
       packageKey: i.packageKey,
       packageName: i.packageName,
       caterer: i.caterer,
+      includes: i.includes,
+      description: i.description,
       unitPrice: money(i.unitPrice),
       quantity: i.quantity,
     })),

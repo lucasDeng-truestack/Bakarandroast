@@ -62,6 +62,9 @@ export interface ShopOrderItemView {
   packageName: string;
   /** Who cooks it. Null on older orders. */
   caterer: string | null;
+  /** "What's included" lines and description, as they were when ordered. */
+  includes: string[];
+  description: string;
   unitPrice: string;
   quantity: number;
 }

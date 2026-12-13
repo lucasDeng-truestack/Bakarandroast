@@ -431,7 +431,16 @@ export class ShopService {
       const pkg = byId.get(key)!;
       const unitPrice = pkg.price;
       subtotal = subtotal.add(unitPrice.mul(quantity));
-      return { packageKey: key, packageName: pkg.name, caterer: pkg.caterer, unitPrice, quantity };
+      return {
+        packageKey: key,
+        packageName: pkg.name,
+        caterer: pkg.caterer,
+        // Copied so the kitchen's "To prepare" list still shows the contents after a menu edit.
+        includes: pkg.includes,
+        description: pkg.description,
+        unitPrice,
+        quantity,
+      };
     });
 
     // No delivery fee line for now (arranged over WhatsApp), so total equals subtotal.

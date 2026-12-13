@@ -60,6 +60,9 @@ export interface ShopOrderItemView {
   packageName: string;
   /** Who cooks it. Null on older orders. */
   caterer: string | null;
+  /** "What's included" lines and description, as they were when ordered. */
+  includes: string[];
+  description: string;
   unitPrice: string;
   quantity: number;
 }
@@ -511,3 +514,63 @@ export async function uploadShopReceipt(accessToken: string, file: File): Promis
   }
   return res.json();
 }
+
+// ─── Owner admin: kitchen stock (counted by hand, not tied to orders) ────────
+
+export interface ShopInventoryItem {
+  id: string;
+  name: string;
+  /** "pcs", "kg", "box". Empty = a bare number. */
+  unit: string;
+  quantity: number;
+  /** Flagged as running low at or below this. Null = never. */
+  lowStockAt: number | null;
+  isLow: boolean;
+  note: string;
+  updatedAt: string;
+}
+
+export type ShopInventoryKind = "IN" | "OUT" | "COUNT";
+
+export interface ShopInventoryMovement {
+  id: string;
+  kind: ShopInventoryKind;
+  /** Signed change to the count. */
+  delta: number;
+  /** The count right after this change. */
+  balance: number;
+  note: string;
+  byName: string | null;
+  createdAt: string;
+}
+
+export interface ShopInventoryItemInput {
+  name: string;
+  unit: string;
+  lowStockAt: number | null;
+  note: string;
+}
+
+export const shopAdminListInventory = (token: string) =>
+  api<ShopInventoryItem[]>("/shop/admin/inventory/items", { token });
+
+/** `quantity` is the opening count. */
+export const shopAdminCreateInventoryItem = (token: string, input: ShopInventoryItemInput & { quantity: number }) =>
+  api<ShopInventoryItem>("/shop/admin/inventory/items", { token, method: "POST", body: JSON.stringify(input) });
+
+export const shopAdminUpdateInventoryItem = (token: string, id: string, input: Partial<ShopInventoryItemInput>) =>
+  api<ShopInventoryItem>(`/shop/admin/inventory/items/${id}`, { token, method: "PATCH", body: JSON.stringify(input) });
+
+export const shopAdminDeleteInventoryItem = (token: string, id: string) =>
+  api<{ ok: true }>(`/shop/admin/inventory/items/${id}`, { token, method: "DELETE" });
+
+/** IN adds `amount`, OUT takes it away, COUNT sets the count to `amount`. */
+export const shopAdminAdjustInventory = (
+  token: string,
+  id: string,
+  input: { kind: ShopInventoryKind; amount: number; note?: string },
+) =>
+  api<ShopInventoryItem>(`/shop/admin/inventory/items/${id}/adjust`, { token, method: "POST", body: JSON.stringify(input) });
+
+export const shopAdminInventoryMovements = (token: string, id: string) =>
+  api<ShopInventoryMovement[]>(`/shop/admin/inventory/items/${id}/movements`, { token });

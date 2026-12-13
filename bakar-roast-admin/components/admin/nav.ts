@@ -1,4 +1,5 @@
 import {
+  Boxes,
   CalendarClock,
   ChefHat,
   House,
@@ -65,6 +66,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Orders", href: "/admin/shop-orders", icon: ShoppingBag, badge: "shopToConfirm", title: "Orders" },
       { label: "Menu", href: "/admin/shop-packages", icon: Package, title: "Menu" },
       { label: "Schedule", href: "/admin/shop-schedule", icon: CalendarClock, title: "Schedule" },
+      { label: "Stock", href: "/admin/shop-inventory", icon: Boxes, title: "Stock" },
     ],
   },
   {

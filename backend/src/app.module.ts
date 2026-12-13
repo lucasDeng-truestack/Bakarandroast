@@ -11,6 +11,7 @@ import { BatchesModule } from './modules/batches/batches.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { CateringModule } from './modules/catering/catering.module';
 import { ShopModule } from './modules/shop/shop.module';
+import { ShopInventoryModule } from './modules/shop-inventory/shop-inventory.module';
 // Weekend Grills POS
 import { PosMenuModule } from './modules/pos-menu/pos-menu.module';
 import { PosOrdersModule } from './modules/pos-orders/pos-orders.module';
@@ -41,6 +42,7 @@ import { PosInventoryModule } from './modules/pos-inventory/pos-inventory.module
     // Bakar & Roast catering bookings
     CateringModule,
     ShopModule,
+    ShopInventoryModule,
     // Weekend Grills POS modules
     PosRealtimeModule,
     PosMenuModule,
