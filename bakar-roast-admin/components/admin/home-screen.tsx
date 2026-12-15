@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, ChefHat, Globe, Plus, Settings, ShoppingBag, Store, Wallet } from "lucide-react";
-import { shopAdminListOrders, SHOP_CATERER_DEFAULT, type ShopOrderAdmin } from "@/lib/shop-api";
+import { shopAdminListOrders, shopAdminListPackages, SHOP_CATERER_DEFAULT, type ShopItemKind, type ShopOrderAdmin } from "@/lib/shop-api";
 import { formatDateLabel, slotLabel } from "@/lib/shop";
 import { formatRM, greeting } from "@/lib/admin";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,14 @@ const received = (o: ShopOrderAdmin) =>
 const balance = (o: ShopOrderAdmin) => (o.status === "DEPOSIT_PAID" ? cents(o.total) - cents(o.amountDue) : 0);
 const isSale = (o: ShopOrderAdmin) => o.status === "PAID" || o.status === "DEPOSIT_PAID";
 
+type SummaryLine = { key: string; name: string; caterer: string | null; qty: number };
+
+/** The two halves of the order summary, in the menu's words. */
+const SUMMARY_GROUPS: { kind: ShopItemKind; title: string; empty: string }[] = [
+  { kind: "PACKAGE", title: "Packages", empty: "No packages ordered." },
+  { kind: "ADDON", title: "À la carte", empty: "No à la carte items ordered." },
+];
+
 function Card({ title, aside, children, className }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section aria-label={title} className={cn("grid content-start gap-4 rounded-card-md bg-ink-raised p-5", className)}>
@@ -65,6 +73,7 @@ export function HomeScreen() {
   const { admin, ordersPending, shopToConfirm } = useAdmin();
   const all = useAdminQuery((t) => shopAdminListOrders(t), []);
   const confirmed = useAdminQuery((t) => shopAdminListOrders(t, "CONFIRMED"), []);
+  const menu = useAdminQuery(shopAdminListPackages, []);
   const { house } = useHouseKitchen();
   const [range, setRange] = useState<Range>("30");
 
@@ -93,9 +102,24 @@ export function HomeScreen() {
   });
   const peak = Math.max(1, ...bars.map((b) => b.value));
 
-  const top = new Map<string, number>();
-  for (const o of sales) for (const i of o.items) top.set(i.packageName, (top.get(i.packageName) ?? 0) + i.quantity);
-  const best = [...top].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  // Order summary: how many of each item the confirmed orders in the range hold, packages apart
+  // from à la carte. The menu says which is which; an item deleted from the menu since is a
+  // package when its order kept a "what's included" list (à la carte items have none).
+  const kindOf = new Map(menu.data?.map((p) => [p.id, p.kind]));
+  const tally: Record<ShopItemKind, Map<string, SummaryLine>> = { PACKAGE: new Map(), ADDON: new Map() };
+  for (const o of sales)
+    for (const i of o.items) {
+      const kind = kindOf.get(i.packageKey) ?? (i.includes?.length ? "PACKAGE" : "ADDON");
+      const key = `${i.caterer ?? ""}|${i.packageName}`;
+      const line = tally[kind].get(key) ?? { key, name: i.packageName, caterer: i.caterer, qty: 0 };
+      line.qty += i.quantity;
+      tally[kind].set(key, line);
+    }
+  const summary = SUMMARY_GROUPS.map((g) => {
+    const lines = [...tally[g.kind].values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+    return { ...g, lines, total: lines.reduce((n, l) => n + l.qty, 0) };
+  });
+  const summaryTotal = summary.reduce((n, g) => n + g.total, 0);
 
   const loading = orders === undefined;
 
@@ -184,21 +208,43 @@ export function HomeScreen() {
               )}
             </Card>
 
-            <Card title="Best sellers" aside={<span className="text-[14px] text-cream-muted">{RANGES.find((r) => r.key === range)?.label}</span>}>
-              {loading ? (
+            <Card title="Order summary" aside={<span className="text-[14px] text-cream-muted">{RANGES.find((r) => r.key === range)?.label}</span>}>
+              {loading || (menu.data === undefined && !menu.error) ? (
                 <Skeleton className="h-40" />
-              ) : best.length === 0 ? (
+              ) : summaryTotal === 0 ? (
                 <p className="m-0 text-cream-muted">Items show here once an order is confirmed.</p>
               ) : (
-                <ol className="m-0 grid list-none gap-2 p-0">
-                  {best.map(([name, qty], i) => (
-                    <li key={name} className="flex items-center gap-3">
-                      <span className="grid size-8 flex-none place-items-center rounded-full border border-cream-faint text-[14px] font-bold tabular-nums">{i + 1}</span>
-                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
-                      <b className="tabular-nums">{qty}</b>
-                    </li>
+                <>
+                  <p className="m-0 text-cream-muted">
+                    <b className="text-cream">{summaryTotal}</b> {summaryTotal === 1 ? "item" : "items"} in{" "}
+                    <b className="text-cream">{sales.length}</b> confirmed {sales.length === 1 ? "order" : "orders"}
+                  </p>
+                  {summary.map((g) => (
+                    <div key={g.kind} className="grid gap-2 border-t border-ink-line pt-3">
+                      <h3 className="m-0 flex items-baseline justify-between gap-3 text-base font-bold">
+                        {g.title}
+                        <span className="tabular-nums">{g.total}</span>
+                      </h3>
+                      {g.lines.length === 0 ? (
+                        <p className="m-0 text-[14px] text-cream-muted">{g.empty}</p>
+                      ) : (
+                        <ul className="m-0 grid list-none gap-1.5 p-0">
+                          {g.lines.map((l) => (
+                            <li key={l.key} className="flex items-baseline gap-3">
+                              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                {l.name}
+                                {l.caterer && l.caterer !== house && l.caterer !== SHOP_CATERER_DEFAULT && (
+                                  <span className="text-cream-faint"> · {l.caterer}</span>
+                                )}
+                              </span>
+                              <b className="tabular-nums">{l.qty}</b>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   ))}
-                </ol>
+                </>
               )}
             </Card>
           </div>
