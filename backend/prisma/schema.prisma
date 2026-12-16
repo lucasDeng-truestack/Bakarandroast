@@ -809,6 +809,10 @@ model ShopOrder {
   paymentChoice  ShopPaymentChoice  @default(DEPOSIT)
   /// Amount asked now: half of total (DEPOSIT) or the whole total (FULL).
   amountDue      Decimal            @db.Decimal(10, 2)
+  /// Money the owner confirmed as received, set by "Received half" / "Payment received" and never
+  /// changed by an edit. An edit that lowers the total below it leaves a refund to give
+  /// (amountReceived - total), cleared by "Refund done". While DEPOSIT_PAID it equals amountDue.
+  amountReceived Decimal            @default(0) @db.Decimal(10, 2)
   depositPaidAt  DateTime?
   fullyPaidAt    DateTime?
   /// When the customer tapped "I've made the payment" (paid by transfer, maybe sent the receipt on

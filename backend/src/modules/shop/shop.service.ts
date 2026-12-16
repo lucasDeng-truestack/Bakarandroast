@@ -31,6 +31,7 @@ import {
   ShopDateRangeDto,
   ShopOrderQueryDto,
   ShopRangeHoursDto,
+  UpdateShopOrderDto,
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
@@ -52,6 +53,7 @@ import {
   ShopContact,
   ShopPrivacyNotice,
   ShopMe,
+  ShopAdminSlots,
   ShopOrderAdmin,
   ShopOrderCreated,
   ShopOrderPage,
@@ -927,15 +929,23 @@ export class ShopService {
       throw new ConflictException('This order was cancelled.');
     }
     const now = new Date();
+    // An edit can leave the first payment larger than the new total: that order is paid, with the
+    // difference to give back (amountReceived above total).
+    const overpaid = dto.stage === 'DEPOSIT' && order.amountDue.gt(order.total);
     const data: Prisma.ShopOrderUpdateManyMutationInput =
-      dto.stage === 'FULL'
+      dto.stage === 'FULL' || overpaid
         ? {
             status: 'PAID',
             fullyPaidAt: now,
             depositPaidAt: order.depositPaidAt ?? now,
+            amountReceived: overpaid ? order.amountDue : order.total,
           }
-        : { status: 'DEPOSIT_PAID', depositPaidAt: order.depositPaidAt ?? now };
-    const target = dto.stage === 'FULL' ? 'PAID' : 'DEPOSIT_PAID';
+        : {
+            status: 'DEPOSIT_PAID',
+            depositPaidAt: order.depositPaidAt ?? now,
+            amountReceived: order.amountDue,
+          };
+    const target = dto.stage === 'FULL' || overpaid ? 'PAID' : 'DEPOSIT_PAID';
     // Guarded on the status, so only the tap that changes it emails the customer (a double tap
     // sends one). Moving a fully paid order back to deposit is a correction: no email.
     const { count } = await this.prisma.shopOrder.updateMany({
@@ -946,12 +956,267 @@ export class ShopService {
       void this.paymentSettings().then(({ pickupAddress }) =>
         this.email.shopPaymentConfirmed(
           { ...order, addOnTo: order.parent?.reference ?? null },
-          dto.stage,
+          overpaid ? 'FULL' : dto.stage,
           order.type === 'PICKUP' ? pickupAddress : null,
         ),
       );
     }
     return this.getAdminOrder(id);
+  }
+
+  /**
+   * The owner edits an order: its items, its date and time, delivery or pickup, the contact.
+   *
+   * Money: what was received (`amountReceived`) never changes here. A line already on the order
+   * keeps the price it was sold at; a new line takes today's menu price. When the total changes on
+   * a paid order, the status follows the money: received covers the new total = paid (anything
+   * above it is a refund to give by hand, cleared with `markRefunded`); received below it = part
+   * paid, with the rest as the balance. An order the customer only says they paid keeps the amount
+   * they said they sent. An add-on takes everything but its items from its original, and an
+   * original's new date, time, address and contact are copied onto its add-ons.
+   */
+  async updateOrder(id: string, dto: UpdateShopOrderDto): Promise<ShopOrderAdmin> {
+    const rules = await this.rules();
+    const first = await this.prisma.shopOrder.findUnique({ where: { id } });
+    if (!first) throw new NotFoundException('Order not found.');
+    const date = dto.fulfilmentDate ?? fromDateOnly(first.fulfilmentDate);
+    const slot = dto.timeSlot ?? first.timeSlot;
+    const moving = date !== fromDateOnly(first.fulfilmentDate) || slot !== first.timeSlot;
+    if (moving) {
+      if (fromDateOnly(toDateOnly(date)) !== date || date < klToday()) {
+        throw new BadRequestException({
+          code: 'DATE_PAST',
+          message: 'Pick a date from today on.',
+        });
+      }
+      if (!dto.force) {
+        const offered = await this.slotsForDate(date, rules);
+        if (!offered || !offered.includes(slot)) {
+          throw new ConflictException({
+            code: 'SLOT_NOT_OFFERED',
+            message: offered
+              ? 'That time is outside the serving hours of that day.'
+              : 'That day is closed on the schedule.',
+          });
+        }
+      }
+    }
+
+    const sent = await this.prisma.$transaction(async (tx) => {
+      // The slot lock first, then the order's row: the same order as a customer changing time.
+      if (moving) await this.lockSlot(tx, date, slot);
+      await tx.$queryRaw`SELECT id FROM "ShopOrder" WHERE id = ${id} FOR UPDATE`;
+      const order = await tx.shopOrder.findUnique({
+        where: { id },
+        include: { items: true, parent: { select: { reference: true } } },
+      });
+      if (!order) throw new NotFoundException('Order not found.');
+      if (order.status === 'CANCELLED') {
+        throw new ConflictException({ code: 'ORDER_CANCELLED', message: 'This order was cancelled.' });
+      }
+      if (order.completedAt) {
+        throw new ConflictException({
+          code: 'ORDER_COMPLETED',
+          message: 'This order is marked completed. Undo that first, then edit it.',
+        });
+      }
+      const isAddOn = order.parentId != null;
+      const data: Prisma.ShopOrderUncheckedUpdateInput = {};
+      const shared: Prisma.ShopOrderUncheckedUpdateManyInput = {};
+      const set = <K extends keyof typeof shared>(key: K, value: (typeof shared)[K], was: unknown) => {
+        if (value === was || (value instanceof Date && was instanceof Date && +value === +was)) return;
+        shared[key] = value;
+      };
+
+      if (isAddOn) {
+        const other = Object.entries(dto).some(([k, v]) => k !== 'items' && k !== 'force' && v !== undefined);
+        if (other) {
+          throw new BadRequestException({
+            code: 'ADDON_ITEMS_ONLY',
+            message: 'An add-on follows its original order. Change the date, address or contact there.',
+          });
+        }
+      } else {
+        // Re-checked on the locked row: the order may have moved since the first read.
+        if (date !== fromDateOnly(order.fulfilmentDate) || slot !== order.timeSlot) {
+          if (!dto.force && (await this.slotFull(tx, date, slot, rules.slotCapacity, new Date(), id))) {
+            throw new ConflictException({
+              code: 'SLOT_FULL',
+              message: 'That time is already full. Save again to book it anyway.',
+            });
+          }
+          set('fulfilmentDate', toDateOnly(date), order.fulfilmentDate);
+          set('timeSlot', slot, order.timeSlot);
+        }
+        const type = dto.type ?? order.type;
+        set('type', type, order.type);
+        if (type === 'DELIVERY') {
+          const line1 = dto.addressLine1 ?? order.addressLine1;
+          const city = dto.city ?? order.city;
+          const state = dto.state ?? order.state;
+          const postcode = dto.postcode ?? order.postcode;
+          if (!line1 || !city || !state || !postcode) {
+            throw new BadRequestException({
+              code: 'ADDRESS_REQUIRED',
+              message: 'A delivery needs the address, city, state and postcode.',
+            });
+          }
+          set('addressLine1', line1, order.addressLine1);
+          set('addressLine2', dto.addressLine2 !== undefined ? dto.addressLine2 || null : order.addressLine2, order.addressLine2);
+          set('city', city, order.city);
+          set('state', state, order.state);
+          set('postcode', postcode, order.postcode);
+        } else {
+          set('addressLine1', null, order.addressLine1);
+          set('addressLine2', null, order.addressLine2);
+          set('city', null, order.city);
+          set('state', null, order.state);
+          set('postcode', null, order.postcode);
+        }
+        if (dto.deliveryNotes !== undefined) set('deliveryNotes', dto.deliveryNotes || null, order.deliveryNotes);
+        if (dto.customerName !== undefined) set('customerName', dto.customerName, order.customerName);
+        if (dto.customerPhone !== undefined) set('customerPhone', normalisePhone(dto.customerPhone), order.customerPhone);
+        if (dto.customerEmail !== undefined) set('customerEmail', dto.customerEmail, order.customerEmail);
+      }
+
+      // Items: lines already on the order keep the price, name and contents they were sold with.
+      let itemRows: Prisma.ShopOrderItemCreateManyOrderInput[] | null = null;
+      if (dto.items) {
+        const quantities = new Map<string, number>();
+        for (const i of dto.items) quantities.set(i.packageKey, (quantities.get(i.packageKey) ?? 0) + i.quantity);
+        if ([...quantities.values()].some((q) => q > 50)) {
+          throw new BadRequestException('At most 50 of one item.');
+        }
+        const kept = new Map(order.items.map((i) => [i.packageKey, i]));
+        const fresh = [...quantities.keys()].filter((k) => !kept.has(k));
+        const found = fresh.length
+          ? await tx.shopPackage.findMany({ where: { id: { in: fresh } } })
+          : [];
+        if (found.length !== fresh.length) {
+          throw new BadRequestException({
+            code: 'PACKAGE_UNAVAILABLE',
+            message: 'One of the items is no longer on the menu. Close this and open it again.',
+          });
+        }
+        const byId = new Map(found.map((p) => [p.id, p]));
+        const same =
+          quantities.size === order.items.length &&
+          order.items.every((i) => quantities.get(i.packageKey) === i.quantity);
+        if (!same) {
+          itemRows = [...quantities.entries()].map(([key, quantity]) => {
+            const old = kept.get(key);
+            if (old) {
+              return {
+                packageKey: key,
+                packageName: old.packageName,
+                caterer: old.caterer,
+                includes: old.includes,
+                description: old.description,
+                unitPrice: old.unitPrice,
+                quantity,
+              };
+            }
+            const pkg = byId.get(key)!;
+            return {
+              packageKey: key,
+              packageName: pkg.name,
+              caterer: pkg.caterer,
+              includes: pkg.includes,
+              description: pkg.description,
+              unitPrice: pkg.price,
+              quantity,
+            };
+          });
+        }
+      }
+
+      if (itemRows) {
+        const total = itemRows.reduce(
+          (sum, r) => sum.add(new Prisma.Decimal(r.unitPrice as Prisma.Decimal).mul(r.quantity)),
+          new Prisma.Decimal(0),
+        );
+        data.subtotal = total;
+        data.total = total;
+        if (!total.equals(order.total)) {
+          const received = order.amountReceived;
+          if (order.status === 'AWAITING_PAYMENT') {
+            // Once the customer tapped "Payment made" the amount is what they say they sent.
+            if (!order.customerPaidAt) data.amountDue = dueFor(total, order.paymentChoice);
+          } else if (received.gte(total)) {
+            data.status = 'PAID';
+            data.fullyPaidAt = order.fullyPaidAt ?? new Date();
+          } else {
+            data.status = 'DEPOSIT_PAID';
+            data.amountDue = received;
+            data.fullyPaidAt = null;
+          }
+        }
+      }
+
+      if (!itemRows && Object.keys(shared).length === 0) return null;
+      if (itemRows) {
+        await tx.shopOrderItem.deleteMany({ where: { orderId: id } });
+        await tx.shopOrderItem.createMany({ data: itemRows.map((r) => ({ ...r, orderId: id })) });
+      }
+      const after = await tx.shopOrder.update({
+        where: { id },
+        data: { ...data, ...shared },
+        include: { items: true },
+      });
+      // Add-ons share the original's day, time, address and contact.
+      if (!isAddOn && Object.keys(shared).length > 0) {
+        await tx.shopOrder.updateMany({ where: { parentId: id }, data: shared });
+      }
+      return { before: order, after: { ...after, addOnTo: order.parent?.reference ?? null } };
+    });
+
+    // Only an order the customer knows as theirs (claimed or paid) is emailed about the change.
+    if (sent && paidOrClaimed(sent.after)) {
+      void this.paymentSettings().then(({ pickupAddress }) =>
+        this.email.shopOrderUpdated(
+          sent.before,
+          sent.after,
+          sent.after.type === 'PICKUP' ? pickupAddress : null,
+        ),
+      );
+    }
+    return this.getAdminOrder(id);
+  }
+
+  /** The owner gave back what an edit left over: the order is square again. */
+  async markRefunded(id: string): Promise<ShopOrderAdmin> {
+    const order = await this.prisma.shopOrder.findUnique({ where: { id } });
+    if (!order) throw new NotFoundException('Order not found.');
+    if (order.status !== 'PAID' || !order.amountReceived.gt(order.total)) {
+      throw new ConflictException({ code: 'NO_REFUND_DUE', message: 'This order has no refund to give.' });
+    }
+    await this.prisma.shopOrder.updateMany({
+      where: { id, status: 'PAID', total: order.total, amountReceived: order.amountReceived },
+      data: { amountReceived: order.total },
+    });
+    return this.getAdminOrder(id);
+  }
+
+  /** Every time of one day for the order editor, with how many orders already use each. */
+  async adminSlots(date: string): Promise<ShopAdminSlots> {
+    const rules = await this.rules();
+    if (fromDateOnly(toDateOnly(date)) !== date) throw new BadRequestException('Invalid date.');
+    const offered = await this.slotsForDate(date, rules);
+    const used = await this.prisma.shopOrder.groupBy({
+      by: ['timeSlot'],
+      where: { fulfilmentDate: toDateOnly(date), ...usesSlot(new Date()) },
+      _count: { _all: true },
+    });
+    const count = new Map(used.map((u) => [u.timeSlot, u._count._all]));
+    return {
+      date,
+      closed: offered == null,
+      capacity: rules.slotCapacity,
+      slots: (offered ?? slotsBetween(rules.serveStart, rules.serveEnd, rules.slotMinutes)).map((slot) => ({
+        slot,
+        used: count.get(slot) ?? 0,
+      })),
+    };
   }
 
   /**

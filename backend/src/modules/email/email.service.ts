@@ -15,6 +15,7 @@ import {
   shopOwnerNewOrderEmail,
   shopOwnerPaymentMadeEmail,
   shopOrderCancelledEmail,
+  shopOrderUpdatedEmail,
   shopOrderReceivedEmail,
   shopPaymentConfirmedEmail,
   signInCodeEmail,
@@ -113,6 +114,20 @@ export class EmailService {
     const ctx = `[shopOrderReceived ${order.reference}]`;
     try {
       await this.toShopCustomer(ctx, order, shopOrderReceivedEmail(order, this.siteUrl));
+    } catch (err) {
+      this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** Customer: the owner edited their order. Goes to the email now on the order. */
+  async shopOrderUpdated(
+    before: ShopOrderWithItems,
+    after: ShopOrderWithItems,
+    pickupAddress: string | null,
+  ): Promise<void> {
+    const ctx = `[shopOrderUpdated ${after.reference}]`;
+    try {
+      await this.toShopCustomer(ctx, after, shopOrderUpdatedEmail(before, after, this.siteUrl, pickupAddress));
     } catch (err) {
       this.logger.error(`Email failed ${ctx}: ${err instanceof Error ? err.message : String(err)}`);
     }

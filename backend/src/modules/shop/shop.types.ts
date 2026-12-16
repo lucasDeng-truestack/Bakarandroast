@@ -218,8 +218,19 @@ export type ShopAddOnView = {
   customerPaid: boolean;
 };
 
+/** One day's times for the order editor. `used` at or above `capacity` means the time is full. */
+export type ShopAdminSlots = {
+  date: string;
+  /** The day is closed on the schedule (the default hours are listed anyway). */
+  closed: boolean;
+  capacity: number;
+  slots: { slot: string; used: number }[];
+};
+
 export type ShopOrderAdmin = ShopOrderPublic & {
   id: string;
+  /** Money confirmed as received. Above `total` (after an edit) the difference is a refund to give. */
+  amountReceived: string;
   adminNotes: string | null;
   /** When the owner marked it completed (picked up or delivered), or null. */
   completedAt: string | null;

@@ -7,6 +7,7 @@ import {
   shopAdminCancel,
   shopAdminListOrders,
   shopAdminMarkPayment,
+  shopAdminMarkRefunded,
   shopAdminSetCompleted,
   SHOP_CATERER_DEFAULT,
   type ShopOrderAdmin,
@@ -22,6 +23,7 @@ import { useAdmin } from "@/components/admin/admin-context";
 import type { Notice } from "@/components/admin/bun-theory/order-parts";
 import { useAdminQuery } from "@/components/admin/use-admin-query";
 import { useHouseKitchen } from "@/components/admin/shop-packages";
+import { OrderEditor } from "@/components/admin/shop-order-edit";
 
 type Tab = "AWAITING_PAYMENT" | "CONFIRMED" | "COMPLETED";
 const TABS: { key: Tab; label: string }[] = [
@@ -106,9 +108,12 @@ export function byDay(orders: ShopOrderAdmin[]) {
  */
 const isOurs = (caterer: string, house: string) => caterer === house || caterer === SHOP_CATERER_DEFAULT;
 
-/** Money confirmed as received: the whole total once paid in full, the deposit while only that is in. */
-const receivedFor = (status: ShopOrderAdmin["status"], total: string, amountDue: string) =>
-  status === "PAID" ? parseFloat(total) : status === "DEPOSIT_PAID" ? parseFloat(amountDue) : 0;
+/** What an edit left to give back: money received above the order's new total. */
+const refundDue = (o: ShopOrderAdmin) =>
+  o.status === "PAID" ? Math.max(0, Math.round((parseFloat(o.amountReceived) - parseFloat(o.total)) * 100) / 100) : 0;
+
+/** The first payment is exactly half the total (not an amount an edit left behind). */
+const isHalf = (o: ShopOrderAdmin) => Math.abs(parseFloat(o.total) / 2 - parseFloat(o.amountDue)) < 0.006;
 
 /** What a deposit order still owes, as a 2dp decimal string. */
 const balanceOf = (o: ShopOrderAdmin) => (Math.round((parseFloat(o.total) - parseFloat(o.amountDue)) * 100) / 100).toFixed(2);
@@ -156,6 +161,7 @@ function OrderCard({
   const { run } = useAdmin();
   const [busy, setBusy] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const act = async (label: string, done: string, call: (token: string) => Promise<unknown>) => {
     setBusy(label);
@@ -176,12 +182,15 @@ function OrderCard({
   const hot = claimed(order);
   const paid = order.status === "DEPOSIT_PAID" || order.status === "PAID";
   const owing = order.status === "DEPOSIT_PAID" ? parseFloat(balanceOf(order)) : 0;
-  const half = order.paymentChoice !== "FULL";
+  // A first payment that is not the total: the customer's own choice (half), or what they had
+  // sent before an edit changed the total (it can then be more than the new total).
+  const half = Math.abs(parseFloat(order.amountDue) - parseFloat(order.total)) > 0.004;
+  const toRefund = refundDue(order);
   // What cancelling means in money: what was confirmed as received for this order. An original's
   // add-ons are cancelled with it and each holds its own payment.
   const liveAddOns = order.addOns.filter((a) => a.status !== "CANCELLED");
   const paidAddOns = liveAddOns.some((a) => a.status === "PAID" || a.status === "DEPOSIT_PAID");
-  const refund = receivedFor(order.status, order.total, order.amountDue);
+  const refund = order.status === "PAID" || order.status === "DEPOSIT_PAID" ? parseFloat(order.amountReceived) : 0;
   const address =
     order.type === "DELIVERY" && order.address
       ? [order.address.line1, order.address.line2, `${order.address.postcode} ${order.address.city}`, order.address.state]
@@ -233,7 +242,11 @@ function OrderCard({
               <span className="rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-cream-muted">Not paid yet</span>
             ) : order.status === "DEPOSIT_PAID" ? (
               <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ember">
-                {parseFloat(balanceOf(order)) > 0 ? `Deposit in · collect ${formatRm(balanceOf(order))}` : "Paid · nothing to collect"}
+                {parseFloat(balanceOf(order)) > 0 ? `${isHalf(order) ? "Deposit in" : "Part paid"} · collect ${formatRm(balanceOf(order))}` : "Paid · nothing to collect"}
+              </span>
+            ) : toRefund > 0 ? (
+              <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-ember">
+                Paid · refund {formatRm(toRefund.toFixed(2))}
               </span>
             ) : (
               <span className="rounded-full bg-[rgb(40_110_70/0.14)] px-2.5 py-0.5 text-[13px] font-semibold uppercase tracking-wide text-[rgb(30_95_58)]">
@@ -246,7 +259,7 @@ function OrderCard({
           <b className="font-display text-[30px] font-extrabold leading-none tabular-nums [font-stretch:80%]">{formatRm(order.total)}</b>
           {order.status === "AWAITING_PAYMENT" && (
             <span className="text-[14px] text-cream-muted">
-              {half ? `Pays ${formatRm(order.amountDue)} now (half)` : "Pays in full now"}
+              {half ? `Pays ${formatRm(order.amountDue)} now${isHalf(order) ? " (half)" : ""}` : "Pays in full now"}
             </span>
           )}
         </div>
@@ -325,7 +338,7 @@ function OrderCard({
                   void act("deposit", `${order.reference}: deposit confirmed. It is under Confirmed now.`, (t) => shopAdminMarkPayment(t, order.id, "DEPOSIT"))
                 }
               >
-                Received half · {formatRm(order.amountDue)}
+                {isHalf(order) ? "Received half" : "Received"} · {formatRm(order.amountDue)}
               </Button>
             )}
             <Button
@@ -376,6 +389,26 @@ function OrderCard({
             </Button>
           </div>
         )}
+        {toRefund > 0 && (
+          <div className="grid gap-2 rounded-card-sm bg-ember/10 px-3.5 py-3">
+            <p className="m-0 text-[15px] font-semibold text-ember">
+              You received {formatRm(order.amountReceived)} and the order is now {formatRm(order.total)}. Refund {formatRm(toRefund.toFixed(2))} to {firstName(order.customerName)} yourself.
+            </p>
+            <div className="flex">
+              <Button
+                size="sm"
+                variant="cream"
+                chip={false}
+                loading={busy === "refunded"}
+                loadingLabel="Saving"
+                disabled={!!busy}
+                onClick={() => void act("refunded", `${order.reference}: refund of ${formatRm(toRefund.toFixed(2))} marked as done.`, (t) => shopAdminMarkRefunded(t, order.id))}
+              >
+                Refund done · {formatRm(toRefund.toFixed(2))}
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <a href={wa} target="_blank" rel="noreferrer" className={CONTACT} aria-label={`WhatsApp ${order.customerName} (opens in a new tab)`}>
             <MessageCircle aria-hidden size={17} strokeWidth={1.75} className="text-ember" />
@@ -403,16 +436,40 @@ function OrderCard({
               {busy === "uncomplete" ? "Saving…" : "Not completed? Undo"}
             </button>
           ) : order.status !== "CANCELLED" && (
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => setCancelling(true)}
-              className="ml-auto inline-flex min-h-11 items-center px-2 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream disabled:opacity-50"
-            >
-              {order.addOnTo ? "Cancel add-on" : "Cancel order"}
-            </button>
+            <span className="ml-auto flex flex-wrap items-center">
+              <button
+                type="button"
+                disabled={!!busy || editing}
+                onClick={() => {
+                  onNotice(null);
+                  setEditing(true);
+                }}
+                className="inline-flex min-h-11 items-center px-2 font-semibold text-cream underline underline-offset-4 hover:text-ember disabled:opacity-50"
+              >
+                {order.addOnTo ? "Edit add-on" : "Edit order"}
+              </button>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => setCancelling(true)}
+                className="inline-flex min-h-11 items-center px-2 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream disabled:opacity-50"
+              >
+                {order.addOnTo ? "Cancel add-on" : "Cancel order"}
+              </button>
+            </span>
           )}
         </div>
+        {editing && (
+          <OrderEditor
+            order={order}
+            onCancel={() => setEditing(false)}
+            onSaved={(n) => {
+              setEditing(false);
+              onNotice(n);
+              onChanged();
+            }}
+          />
+        )}
       </footer>
 
       <Dialog

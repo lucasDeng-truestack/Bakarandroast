@@ -1,11 +1,22 @@
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
+  IsEmail,
   IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { ShopOrderItemDto } from './create-shop-order.dto';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 /** A serving time on the hour or half hour, "HH:00" or "HH:30". */
 const HOUR = /^([01]\d|2[0-3]):(00|30)$/;
@@ -22,6 +33,101 @@ export class CancelShopOrderDto {
   @IsString()
   @MaxLength(300)
   reason?: string;
+}
+
+/**
+ * Owner edits an order. Every field is optional: only what is sent changes. `items` is the whole
+ * new list (a line already on the order keeps its price; a new line takes today's menu price).
+ * An add-on takes its date, time, address and contact from its original, so only `items` applies.
+ */
+export class UpdateShopOrderDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ShopOrderItemDto)
+  items?: ShopOrderItemDto[];
+
+  @IsOptional()
+  @Matches(DATE)
+  fulfilmentDate?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/)
+  timeSlot?: string;
+
+  /** Take the time even when it is full or not one of that day's slots. */
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
+
+  @IsOptional()
+  @IsIn(['PICKUP', 'DELIVERY'])
+  type?: 'PICKUP' | 'DELIVERY';
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(160)
+  addressLine1?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(160)
+  addressLine2?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  city?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  state?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(/^\d{5}$/, { message: 'Enter a 5-digit postcode.' })
+  postcode?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  deliveryNotes?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  customerName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(/^\+?(?:[\s-]*\d){7,15}[\s-]*$/, {
+    message: 'Please enter a valid phone number.',
+  })
+  customerPhone?: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail({}, { message: 'Please enter a valid email.' })
+  @MaxLength(160)
+  customerEmail?: string;
+}
+
+/** The times of one day for the order editor. */
+export class ShopSlotsQueryDto {
+  @Matches(DATE)
+  date: string;
 }
 
 export class ShopOrderQueryDto {

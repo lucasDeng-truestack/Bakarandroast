@@ -96,6 +96,7 @@ export function toShopOrderAdmin(o: ShopOrderRow): ShopOrderAdmin {
   return {
     ...toShopOrderPublic(o),
     id: o.id,
+    amountReceived: money(o.amountReceived),
     adminNotes: o.adminNotes,
     completedAt: o.completedAt?.toISOString() ?? null,
     updatedAt: o.updatedAt.toISOString(),

@@ -21,6 +21,8 @@ import {
   ShopDateRangeDto,
   ShopOrderQueryDto,
   ShopRangeHoursDto,
+  ShopSlotsQueryDto,
+  UpdateShopOrderDto,
 } from './dto/shop-admin.dto';
 import {
   CreateShopPackageDto,
@@ -42,9 +44,32 @@ export class ShopAdminController {
     return this.shop.listOrders(q);
   }
 
+  /** The times of one day, with how many orders use each, for the order editor. */
+  @Get('slots')
+  slots(@Query() q: ShopSlotsQueryDto) {
+    return this.shop.adminSlots(q.date);
+  }
+
   @Get('orders/:id')
   get(@Param('id') id: string) {
     return this.shop.getAdminOrder(id);
+  }
+
+  /** Edit an order: items, date and time, delivery or pickup, contact. */
+  @Patch('orders/:id')
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  update(@Param('id') id: string, @Body() dto: UpdateShopOrderDto) {
+    return this.shop.updateOrder(id, dto);
+  }
+
+  /** The owner gave back the money an edit left over. */
+  @Post('orders/:id/refunded')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles('OWNER', 'MANAGER')
+  refunded(@Param('id') id: string) {
+    return this.shop.markRefunded(id);
   }
 
   /** Confirm a real payment landed (deposit or full) before the order proceeds. */

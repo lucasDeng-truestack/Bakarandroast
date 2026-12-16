@@ -521,6 +521,70 @@ export function shopPaymentConfirmedEmail(
 }
 
 /**
+ * Customer: the owner changed the order (items, date and time, delivery or pickup, contact).
+ * Shows the order as it is now, what was received, and any balance to pay or refund to come.
+ */
+export function shopOrderUpdatedEmail(
+  before: ShopOrderWithItems,
+  o: ShopOrderWithItems,
+  site: string,
+  pickupAddress: string | null,
+): EmailContent {
+  const list = (x: ShopOrderWithItems) => x.items.map((i) => `${i.quantity} × ${i.packageName}`).sort().join(', ');
+  const addr = (x: ShopOrderWithItems) =>
+    [x.addressLine1, x.addressLine2, [x.postcode, x.city].filter(Boolean).join(' '), x.state].filter(Boolean).join(', ');
+  const changed: string[] = [];
+  if (list(before) !== list(o)) changed.push('the items');
+  if (+before.fulfilmentDate !== +o.fulfilmentDate || before.timeSlot !== o.timeSlot) changed.push('the date and time');
+  if (before.type !== o.type) changed.push(o.type === 'DELIVERY' ? 'pickup to delivery' : 'delivery to pickup');
+  else if (o.type === 'DELIVERY' && addr(before) !== addr(o)) changed.push('the delivery address');
+  if (before.customerName !== o.customerName || before.customerPhone !== o.customerPhone || before.customerEmail !== o.customerEmail) {
+    changed.push('your contact details');
+  }
+  const what = changed.length ? changed.join(', ') : 'some details';
+  const confirmed = o.status === 'DEPOSIT_PAID' || o.status === 'PAID';
+  const received = confirmed ? o.amountReceived : null;
+  const balance = received ? o.total.minus(received) : null;
+  const totalLine = before.total.equals(o.total)
+    ? `RM ${o.total.toFixed(2)}`
+    : `RM ${o.total.toFixed(2)} (was RM ${before.total.toFixed(2)})`;
+  const rows: Row[] = [
+    ['Reference', o.reference],
+    ['Add-on to', o.addOnTo],
+    ['When', `${formatEventDate(o.fulfilmentDate)}, ${slotText(o.timeSlot)}`],
+    ['How', o.type === 'DELIVERY' ? 'Delivery' : 'Pickup'],
+    [o.type === 'DELIVERY' ? 'Deliver to' : 'Pick up at', o.type === 'DELIVERY' ? addr(o) : confirmed ? pickupAddress : null],
+    ['Items', o.items.map((i) => `${i.quantity} × ${i.packageName}`).join(', ')],
+    ['Total', totalLine],
+    ['Received', received ? `RM ${received.toFixed(2)}` : null],
+    ['Balance to pay', balance && balance.gt(0) ? `RM ${balance.toFixed(2)}` : null],
+    ['Refund to you', balance && balance.lt(0) ? `RM ${balance.neg().toFixed(2)}` : null],
+  ];
+  const money =
+    balance && balance.lt(0)
+      ? ' We will message you on WhatsApp to arrange your refund.'
+      : balance && balance.gt(0) && !before.total.equals(o.total)
+        ? ' We will message you on WhatsApp about the balance.'
+        : !confirmed && !before.total.equals(o.total)
+          ? ' We will message you on WhatsApp about the payment.'
+          : '';
+  const wa = `${whatsappBase()}?text=${encodeURIComponent(`Hi Bakar & Roast, about my order ${o.reference}.`)}`;
+  return build(`Order updated: ${o.reference}`, [
+    para(`Hi ${escapeHtml(o.customerName)},`, `Hi ${o.customerName},`),
+    para(
+      `We updated your order <strong>${escapeHtml(o.reference)}</strong>: ${escapeHtml(what)}. Here it is as it stands now.${money}`,
+      `We updated your order ${o.reference}: ${what}. Here it is as it stands now.${money}`,
+    ),
+    summary(rows),
+    cta(`${site}/thank-you/${encodeURIComponent(o.accessToken)}`, 'View your order'),
+    para(
+      `Not what you expected? <a href="${escapeHtml(wa)}">Message us on WhatsApp</a> with your reference.`,
+      `Not what you expected? Message us on WhatsApp with your reference: ${wa}`,
+    ),
+  ]);
+}
+
+/**
  * Customer: the owner cancelled the order. Anyone who may have paid (the owner confirmed money,
  * or the customer tapped Payment made) is told a refund is arranged on WhatsApp.
  */

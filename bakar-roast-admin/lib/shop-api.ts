@@ -228,6 +228,8 @@ export const getShopOrder = (accessToken: string) =>
 
 export interface ShopOrderAdmin extends ShopOrderPublic {
   id: string;
+  /** Money confirmed as received. Above `total` (after an edit) the difference is a refund to give. */
+  amountReceived: string;
   adminNotes: string | null;
   /** When the owner marked it completed (picked up or delivered), or null. */
   completedAt: string | null;
@@ -258,6 +260,47 @@ export const shopAdminSetCompleted = (token: string, id: string, done: boolean) 
     token,
     method: "POST",
   });
+
+/** What an edit may send: only the parts that change. `items` is the whole new list. */
+export type ShopOrderEdit = {
+  items?: { packageKey: string; quantity: number }[];
+  fulfilmentDate?: string;
+  timeSlot?: string;
+  /** Take the time even when it is full or outside that day's hours. */
+  force?: boolean;
+  type?: "PICKUP" | "DELIVERY";
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
+  postcode?: string;
+  deliveryNotes?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+};
+
+export const shopAdminUpdateOrder = (token: string, id: string, edit: ShopOrderEdit) =>
+  api<ShopOrderAdmin>(`/shop/admin/orders/${id}`, {
+    token,
+    method: "PATCH",
+    body: JSON.stringify(edit),
+  });
+
+/** The owner gave back the money an edit left over. */
+export const shopAdminMarkRefunded = (token: string, id: string) =>
+  api<ShopOrderAdmin>(`/shop/admin/orders/${id}/refunded`, { token, method: "POST" });
+
+/** One day's times for the order editor. `used` at or above `capacity` means the time is full. */
+export type ShopAdminSlots = {
+  date: string;
+  closed: boolean;
+  capacity: number;
+  slots: { slot: string; used: number }[];
+};
+
+export const shopAdminSlots = (token: string, date: string) =>
+  api<ShopAdminSlots>(`/shop/admin/slots?date=${encodeURIComponent(date)}`, { token });
 
 export const shopAdminCancel = (token: string, id: string, reason?: string) =>
   api<ShopOrderAdmin>(`/shop/admin/orders/${id}/cancel`, {
