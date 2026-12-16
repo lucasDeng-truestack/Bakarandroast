@@ -106,6 +106,10 @@ export function byDay(orders: ShopOrderAdmin[]) {
  */
 const isOurs = (caterer: string, house: string) => caterer === house || caterer === SHOP_CATERER_DEFAULT;
 
+/** Money confirmed as received: the whole total once paid in full, the deposit while only that is in. */
+const receivedFor = (status: ShopOrderAdmin["status"], total: string, amountDue: string) =>
+  status === "PAID" ? parseFloat(total) : status === "DEPOSIT_PAID" ? parseFloat(amountDue) : 0;
+
 /** What a deposit order still owes, as a 2dp decimal string. */
 const balanceOf = (o: ShopOrderAdmin) => (Math.round((parseFloat(o.total) - parseFloat(o.amountDue)) * 100) / 100).toFixed(2);
 
@@ -173,6 +177,11 @@ function OrderCard({
   const paid = order.status === "DEPOSIT_PAID" || order.status === "PAID";
   const owing = order.status === "DEPOSIT_PAID" ? parseFloat(balanceOf(order)) : 0;
   const half = order.paymentChoice !== "FULL";
+  // What cancelling means in money: what was confirmed as received for this order. An original's
+  // add-ons are cancelled with it and each holds its own payment.
+  const liveAddOns = order.addOns.filter((a) => a.status !== "CANCELLED");
+  const paidAddOns = liveAddOns.some((a) => a.status === "PAID" || a.status === "DEPOSIT_PAID");
+  const refund = receivedFor(order.status, order.total, order.amountDue);
   const address =
     order.type === "DELIVERY" && order.address
       ? [order.address.line1, order.address.line2, `${order.address.postcode} ${order.address.city}`, order.address.state]
@@ -393,14 +402,14 @@ function OrderCard({
             >
               {busy === "uncomplete" ? "Saving…" : "Not completed? Undo"}
             </button>
-          ) : order.status !== "PAID" && order.status !== "CANCELLED" && (
+          ) : order.status !== "CANCELLED" && (
             <button
               type="button"
               disabled={!!busy}
               onClick={() => setCancelling(true)}
               className="ml-auto inline-flex min-h-11 items-center px-2 font-semibold text-cream-muted underline underline-offset-4 hover:text-cream disabled:opacity-50"
             >
-              Cancel order
+              {order.addOnTo ? "Cancel add-on" : "Cancel order"}
             </button>
           )}
         </div>
@@ -409,16 +418,33 @@ function OrderCard({
       <Dialog
         open={cancelling}
         onClose={() => setCancelling(false)}
-        title={`Cancel order ${order.reference}?`}
-        description={`${order.customerName}'s order for ${formatDateLabel(order.fulfilmentDate)} leaves your lists${
-          order.addOns.some((a) => a.status !== "CANCELLED") ? ", and so do its add-ons" : ""
-        }. This cannot be undone here, so message the customer first.`}
-        confirmLabel="Cancel the order"
+        title={order.addOnTo ? `Cancel add-on ${order.reference}?` : `Cancel order ${order.reference}?`}
+        description={[
+          order.addOnTo
+            ? `Only this add-on is cancelled. ${order.customerName}'s order ${order.addOnTo.reference} for ${formatDateLabel(order.fulfilmentDate)} stays as it is.`
+            : `${order.customerName}'s order for ${formatDateLabel(order.fulfilmentDate)} leaves your lists${
+                liveAddOns.length ? ", and so do its add-ons" : ""
+              }.`,
+          refund > 0
+            ? `You have received ${formatRm(refund.toFixed(2))} for it. Cancelling does not send money back: refund the customer yourself.`
+            : "",
+          paidAddOns ? "Its paid add-ons are cancelled too, so refund those as well." : "",
+          "The customer is emailed. This cannot be undone here, so message them first.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        confirmLabel={order.addOnTo ? "Cancel the add-on" : "Cancel the order"}
         cancelLabel="Keep it"
         confirmLoading={busy === "cancel"}
         confirmLoadingLabel="Cancelling"
         onConfirm={async () => {
-          await act("cancel", `${order.reference} was cancelled.`, (t) => shopAdminCancel(t, order.id));
+          await act(
+            "cancel",
+            refund > 0
+              ? `${order.reference} was cancelled. Refund ${formatRm(refund.toFixed(2))} to ${order.customerName}${paidAddOns ? ", plus what was paid for its add-ons" : ""}.`
+              : `${order.reference} was cancelled.`,
+            (t) => shopAdminCancel(t, order.id),
+          );
           setCancelling(false);
         }}
       />
